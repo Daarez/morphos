@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MORPHOS v1.6 // 3D Биометрия лица и Астро-синтез</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #080a0e;
+      --bg-panel: #10141d;
+      --bg-card: #141925;
+      --bg-input: #0b0e14;
+      --border: #1e2636;
+      --border-hi: #2e3a52;
+      --gold: #c8a035;
+      --gold-dim: rgba(200, 160, 53, 0.16);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --text-main: #edeae2;
+      --text-muted: #8b93a7;
+      --text-dim: #5c6478;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(650px circle at 12% 10%, rgba(200, 160, 53, 0.08), transparent 60%),
+        radial-gradient(700px circle at 88% 85%, rgba(56, 189, 248, 0.07), transparent 60%);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 18px 56px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: linear-gradient(135deg, rgba(200,160,53,0.22), rgba(56,189,248,0.12));
+      border: 1px solid rgba(200,160,53,0.45);
+      display: grid; place-items: center;
+      font-family: var(--font-mono); font-weight: 600; color: var(--gold); font-size: 14px;
+    }
+    .brand-title { font-family: var(--font-serif); font-size: 23px; font-weight: 700; line-height: 1.05; }
+    .brand-sub { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.12em; }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nav-tabs {
+      display: inline-flex; background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px;
+    }
+    .nav-tab {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: var(--font-mono); font-size: 11.5px; text-transform: uppercase;
+      letter-spacing: 0.05em; padding: 7px 13px; border-radius: 7px; cursor: pointer; transition: all 0.2s;
+    }
+    .nav-tab:hover { color: var(--text-main); }
+    .nav-tab.active { background: var(--gold); color: #090b0f; font-weight: 600; }
+
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      color: var(--text-main); font-family: var(--font-mono); font-size: 11.5px;
+      padding: 7px 12px; border-radius: 9px; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-ghost.ai-active { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); color: #6ee7b7; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
+    .ai-active .status-dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+    /* Layout Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) { .workspace { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .kicker { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em; color: var(--gold); }
+    .section-title { font-family: var(--font-serif); font-size: 21px; font-weight: 700; margin-top: 1px; }
+
+    /* Compact Stage for 1366x768 laptops */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      background: #06080c;
+      border: 1px dashed var(--border-hi);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .stage-wrap.dragover { border-color: var(--cyan); background: rgba(56, 189, 248, 0.06); }
+    .stage-wrap.has-image { border-style: solid; border-color: var(--border); cursor: default; }
+
+    #faceCanvas { max-width: 100%; max-height: 100%; display: none; object-fit: contain; }
+    #cameraVideo { width: 100%; height: 100%; object-fit: cover; display: none; transform: scaleX(-1); }
+
+    .drop-placeholder { text-align: center; padding: 20px; color: var(--text-muted); }
+    .drop-icon {
+      width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 50%;
+      background: var(--gold-dim); border: 1px solid rgba(200, 160, 53, 0.35);
+      display: grid; place-items: center; color: var(--gold); font-size: 22px;
+    }
+    .drop-placeholder h3 { font-size: 14px; color: var(--text-main); margin-bottom: 5px; }
+    .drop-placeholder p { font-size: 11.5px; color: var(--text-muted); max-width: 260px; margin: 0 auto; }
+
+    .scan-overlay-controls { position: absolute; top: 8px; right: 8px; display: none; gap: 5px; z-index: 4; }
+    .stage-wrap.has-image .scan-overlay-controls { display: flex; }
+    .mini-pill {
+      background: rgba(8, 10, 14, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid var(--border-hi); color: var(--text-main);
+      font-family: var(--font-mono); font-size: 10.5px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .mini-pill.active { border-color: var(--cyan); color: var(--cyan); }
+
+    .scanner-beam {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      box-shadow: 0 0 18px var(--cyan); display: none; z-index: 5;
+      animation: scanMove 1.5s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0% { top: 8%; opacity: 0.2; }
+      50% { top: 92%; opacity: 1; }
+      100% { top: 8%; opacity: 0.2; }
+    }
+
+    .media-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn-secondary {
+      background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main);
+      font-size: 12.5px; font-weight: 500; padding: 8px 11px; border-radius: var(--radius-sm);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--border-hi); background: #1a2130; }
+
+    .btn-primary {
+      width: 100%; margin-top: 12px;
+      background: linear-gradient(135deg, #d4ab3d, #b0851d); color: #090b0f; border: none;
+      font-size: 13.5px; font-weight: 700; padding: 11px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; letter-spacing: 0.02em; transition: transform 0.15s, filter 0.2s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.99); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .field label {
+      display: block; font-family: var(--font-mono); font-size: 9.5px;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+      color: var(--text-main); font-size: 12.5px; padding: 8px 10px; border-radius: 8px;
+      outline: none; font-family: var(--font-sans);
+    }
+    .field input:focus, .field select:focus { border-color: var(--gold); }
+
+    .visibility-box {
+      margin-top: 10px; padding: 10px; background: var(--bg-input);
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    .visibility-title {
+      font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--text-muted); margin-bottom: 6px;
+      display: flex; justify-content: space-between;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip-toggle {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px;
+      padding: 4px 8px; border-radius: 6px; background: var(--bg-card);
+      border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; user-select: none;
+    }
+    .chip-toggle input { display: none; }
+    .chip-toggle.checked { border-color: rgba(56, 189, 248, 0.45); background: var(--cyan-dim); color: #bae6fd; }
+
+    .engine-status {
+      margin-top: 10px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border);
+    }
+
+    /* Warning Banners (Pose / Expression) */
+    .warnings-stack { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .warn-banner {
+      padding: 10px 12px; border-radius: 9px; font-size: 12.5px;
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a;
+    }
+    .info-banner {
+      padding: 10px 12px; border-radius: 9px; font-size: 12.5px;
+      background: rgba(56, 189, 248, 0.09); border: 1px solid rgba(56, 189, 248, 0.3); color: #bae6fd;
+    }
+
+    /* Results Column */
+    .empty-state {
+      min-height: 480px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 36px 20px; color: var(--text-muted);
+    }
+    .empty-state h3 { font-family: var(--font-serif); font-size: 26px; color: var(--text-main); margin-bottom: 8px; }
+    .empty-state p { max-width: 460px; font-size: 13px; margin-bottom: 20px; }
+    .feature-bullets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 640px; text-align: left; }
+    @media (max-width: 680px) { .feature-bullets { grid-template-columns: 1fr; } }
+    .f-bullet { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12px; }
+    .f-bullet strong { display: block; color: var(--gold); font-family: var(--font-mono); font-size: 10.5px; margin-bottom: 4px; }
+
+    /* Verdict Header */
+    .verdict-hero {
+      display: grid; grid-template-columns: 1fr 210px; gap: 16px; align-items: center;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    }
+    @media (max-width: 720px) { .verdict-hero { grid-template-columns: 1fr; } }
+    .mode-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono);
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
+      padding: 4px 9px; border-radius: 6px; background: var(--cyan-dim);
+      border: 1px solid rgba(56, 189, 248, 0.35); color: var(--cyan); margin-bottom: 8px;
+    }
+    .mode-badge.ai { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .archetype-name { font-family: var(--font-serif); font-size: 32px; font-weight: 700; line-height: 1.08; color: #f7f4eb; }
+    .temperament-line { font-size: 13px; color: var(--gold); margin-top: 5px; font-weight: 500; }
+    .summary-text { font-size: 14px; color: #d5dbe8; margin-top: 9px; }
+
+    /* Compact TTS Bar */
+    .tts-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 16px;
+    }
+    .tts-btn {
+      background: var(--gold); color: #090b0f; border: none; font-weight: 700;
+      font-size: 12px; padding: 7px 12px; border-radius: 7px; cursor: pointer;
+    }
+    .tts-btn.stop { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border); }
+    .tts-bar select {
+      background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main);
+      font-size: 12px; padding: 6px 8px; border-radius: 7px; max-width: 190px;
+    }
+    .tts-speed {
+      display: flex; align-items: center; gap: 6px; font-family: var(--font-mono);
+      font-size: 11px; color: var(--text-muted); margin-left: auto;
+    }
+
+    /* Human-Readable Structured Verdict Blocks */
+    .story-blocks { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+    .story-card {
+      background: linear-gradient(180deg, rgba(20, 25, 37, 0.92), rgba(13, 17, 26, 0.96));
+      border: 1px solid var(--border-hi); border-radius: 12px; padding: 15px 17px;
+    }
+    .story-card h4 {
+      font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase;
+      letter-spacing: 0.11em; color: var(--gold); margin-bottom: 6px;
+    }
+    .story-card p { font-size: 14px; color: #e2e6f0; line-height: 1.65; }
+
+    /* Collapsible Technical 3D Metrics Spoiler */
+    details.tech-spoiler {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 14px; margin-bottom: 16px;
+    }
+    details.tech-spoiler summary {
+      cursor: pointer; font-family: var(--font-mono); font-size: 11.5px;
+      color: var(--cyan); list-style: none; display: flex; align-items: center; justify-content: space-between;
+    }
+    details.tech-spoiler summary::-webkit-details-marker { display: none; }
+    details.tech-spoiler[open] summary { margin-bottom: 12px; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 12px; }
+    @media (max-width: 720px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+    .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px; padding: 10px 11px; }
+    .metric-label { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; }
+    .metric-val { font-family: var(--font-mono); font-size: 16px; font-weight: 600; color: var(--text-main); margin-top: 2px; }
+    .metric-sub { font-size: 11px; color: var(--cyan); margin-top: 2px; }
+
+    .zones-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 720px) { .zones-grid { grid-template-columns: 1fr; } }
+    .zone-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 13px; }
+    .zone-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 6px; }
+    .zone-name { font-weight: 600; font-size: 13px; color: var(--text-main); }
+    .zone-tag { font-family: var(--font-mono); font-size: 10px; color: var(--gold); background: var(--gold-dim); padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+    .zone-obs { font-size: 11.5px; color: var(--cyan); margin-bottom: 4px; }
+    .zone-meaning { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
+    /* Two-column traits & advice */
+    .dual-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 720px) { .dual-box { grid-template-columns: 1fr; } }
+    .list-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; }
+    .list-card h5 { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .list-card ul { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #cfd5e3; }
+    .list-card li::before { content: "▸ "; color: var(--gold); }
+
+    .advice-bar {
+      background: rgba(56, 189, 248, 0.07); border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px; padding: 13px; font-size: 13px; color: #d7eefc; margin-bottom: 14px;
+    }
+
+    .export-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    /* Astrology Standalone Tab */
+    .astro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+    @media (max-width: 900px) { .astro-grid { grid-template-columns: 1fr; } }
+    .astro-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .astro-symbol { font-size: 28px; line-height: 1; margin-bottom: 8px; }
+    .planet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 6, 10, 0.78); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 500px; background: var(--bg-panel);
+      border: 1px solid var(--border-hi); border-radius: 16px; padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal h3 { font-family: var(--font-serif); font-size: 24px; margin-bottom: 6px; }
+    .modal p { font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    
+    /* Micro-expression & Psychotype callouts */
+    .micro-callout {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 12.5px;
+      color: #cfeafe;
+      line-height: 1.5;
+    }
+    .micro-callout-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .micro-callout-title {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--cyan);
+    }
+    .micro-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(200, 160, 53, 0.16);
+      color: #f5d77f;
+    }
+    .profile-tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .profile-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hi);
+      color: #cbd5e1;
+    }
+    .profile-pill strong { color: var(--gold); }
+
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">M3D</div>
+        <div>
+          <div class="brand-title">MORPHOS <span style="font-family:var(--font-mono);font-size:12px;color:var(--gold);font-weight:500;">v1.6</span></div>
+          <div class="brand-sub">478-Point 3D Biometrics · 52 Micro-Expressions · Astro Synthesis</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="nav-tabs" role="tablist">
+          <button class="nav-tab active" data-tab="scanner">[01] Сканер лица</button>
+          <button class="nav-tab" data-tab="astro">[02] Астрология</button>
+        </div>
+        <button id="openSettingsBtn" class="btn-ghost" title="Подключить свой ключ Gemini API">
+          <span class="status-dot"></span>
+          <span id="aiModeLabel">Локальный 3D</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: FACE SCANNER + ASTRO SYNTHESIS -->
+    <section id="tab-scanner" class="workspace">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="kicker">Портрет анфас</div>
+            <div class="section-title">Биометрический захват</div>
+          </div>
+          <span id="faceCountBadge" class="zone-tag">Готов</span>
+        </div>
+
+        <div id="stageWrap" class="stage-wrap">
+          <div id="scannerBeam" class="scanner-beam"></div>
+          <div class="scan-overlay-controls">
+            <button id="toggleMeshBtn" class="mini-pill active" type="button">Сетка</button>
+            <button id="toggleAxesBtn" class="mini-pill active" type="button">Оси</button>
+          </div>
+          <canvas id="faceCanvas"></canvas>
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <div id="dropPlaceholder" class="drop-placeholder">
+            <div class="drop-icon">⌖</div>
+            <h3>Загрузите портрет анфас</h3>
+            <p>Перетащите фото или нажмите для выбора. Анализ идёт в браузере — фото никуда не отправляется.</p>
+          </div>
+          <input id="fileInput" type="file" accept="image/*" class="hidden" />
+        </div>
+
+        <div class="media-btn-row">
+          <button id="uploadBtn" class="btn-secondary" type="button">📁 Выбрать фото</button>
+          <button id="cameraBtn" class="btn-secondary" type="button">📷 Камера</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="subjectName">Имя (опционально)</label>
+            <input id="subjectName" type="text" placeholder="Например: Алексей" />
+          </div>
+          <div class="field">
+            <label for="birthDate">Дата рождения (Астро)</label>
+            <input id="birthDate" type="date" value="1992-05-14" />
+          </div>
+        </div>
+
+        <div class="visibility-box">
+          <div class="visibility-title">
+            <span>Видимые зоны</span>
+            <span>Снимите, если скрыто</span>
+          </div>
+          <div class="chips" id="visibilityChips">
+            <label class="chip-toggle checked"><input type="checkbox" value="forehead" checked /> Лоб</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="eyebrows" checked /> Брови</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="eyes" checked /> Глаза</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="nose" checked /> Нос</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="cheekbones" checked /> Скулы</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="lips" checked /> Губы</label>
+            <label class="chip-toggle checked"><input type="checkbox" value="jaw" checked /> Челюсть</label>
+          </div>
+        </div>
+
+        <button id="analyzeBtn" class="btn-primary" type="button" disabled>
+          Запустить 3D-анализ и синтез
+        </button>
+
+        <div class="engine-status">
+          <span id="engineStatusText">Загрузка 3D-модели MediaPipe...</span>
+          <span id="engineLatency" style="color:var(--cyan);">—</span>
+        </div>
+      </div>
+
+      <!-- Right Column: Results -->
+      <div class="panel" id="resultsPanel">
+        <div id="emptyState" class="empty-state">
+          <h3>Понятный портрет без сухих цифр</h3>
+          <p>
+            Загрузите фото анфас и укажите дату рождения. Движок снимет геометрию по 478 точкам, проверит 52 микровыражения (улыбку, напряжение бровей, ракурс) и переведёт всё на понятный человеческий язык.
+          </p>
+          <div class="feature-bullets">
+            <div class="f-bullet">
+              <strong>01 // ЖИВОЙ РАЗБОР</strong>
+              Чёткие блоки: как человек думает, как общается, где его сила и где уязвимые места.
+            </div>
+            <div class="f-bullet">
+              <strong>02 // МИКРОЭКСПРЕССИЯ</strong>
+              Авто-детектор улыбки, прищура и поворота головы — чтобы мимика не искажала результат.
+            </div>
+            <div class="f-bullet">
+              <strong>03 // ТОЧНАЯ АСТРОЛОГИЯ</strong>
+              Учёт точных дат Китайского Нового года (1930–2030), декад знака и синергии стихий.
+            </div>
+          </div>
+        </div>
+
+        <div id="resultContent" class="hidden">
+          <div id="warningsStack" class="warnings-stack"></div>
+
+          <div class="verdict-hero">
+            <div>
+              <div id="resultModeBadge" class="mode-badge">3D БИОМЕТРИЯ + АСТРО</div>
+              <h2 id="resArchetype" class="archetype-name">—</h2>
+              <div id="resTemperament" class="temperament-line">—</div>
+              <p id="resSummary" class="summary-text">—</p>
+              <div id="resProfilePills" class="profile-tags-row"></div>
+            </div>
+            <div id="radarContainer" style="display:flex;justify-content:center;"></div>
+          </div>
+
+          <!-- Clean Rebuilt TTS -->
+          <div class="tts-bar">
+            <button id="ttsPlayBtn" class="tts-btn" type="button">▶ Озвучить вердикт</button>
+            <button id="ttsStopBtn" class="tts-btn stop" type="button">■ Стоп</button>
+            <select id="ttsVoiceSelect" title="Голос синтеза"></select>
+            <div class="tts-speed">
+              <span>Скорость</span>
+              <input id="ttsRate" type="range" min="0.85" max="1.3" step="0.05" value="1.05" style="width:68px;" />
+              <span id="ttsRateVal">1.05x</span>
+            </div>
+          </div>
+
+          <!-- 3 Clear Human-Readable Narrative Blocks -->
+          <div class="story-blocks">
+            <div class="story-card">
+              <h4>01 // Как думает и принимает решения</h4>
+              <p id="storyThinking">—</p>
+            </div>
+            <div class="story-card">
+              <h4>02 // Общение, эмоции и личные границы</h4>
+              <p id="storySocial">—</p>
+              <div id="storyMicroBox" class="micro-callout hidden"></div>
+            </div>
+            <div class="story-card">
+              <h4>03 // Внутренний двигатель по дате рождения</h4>
+              <p id="storyAstro">—</p>
+            </div>
+          </div>
+
+          <!-- Strengths & Blindspots -->
+          <div class="dual-box">
+            <div class="list-card">
+              <h5 style="color:var(--emerald);">Сильные стороны</h5>
+              <ul id="resStrengths"></ul>
+            </div>
+            <div class="list-card">
+              <h5 style="color:var(--rose);">Зоны риска и слепые пятна</h5>
+              <ul id="resBlindSpots"></ul>
+            </div>
+          </div>
+
+          <div class="advice-bar">
+            <strong style="color:var(--cyan);display:block;font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;margin-bottom:4px;">Как лучше общаться с этим человеком</strong>
+            <span id="resAdvice"></span>
+          </div>
+
+          <!-- Technical 3D Metrics & Zone Breakdown hidden in Spoiler -->
+          <details class="tech-spoiler">
+            <summary>
+              <span>Показать технические 3D-замеры, микровыражения и разбор по зонам</span>
+              <span>▾</span>
+            </summary>
+            <div id="metricsStrip" class="metrics-grid"></div>
+            <div id="zonesGrid" class="zones-grid"></div>
+          </details>
+
+          <div class="export-row">
+            <button id="downloadPngBtn" class="tts-btn" type="button">🖼 Скачать карточку (PNG)</button>
+            <button id="copyReportBtn" class="btn-secondary" type="button">📋 Копировать текст</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ASTROLOGY STANDALONE EXPLORER -->
+    <section id="tab-astro" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="kicker">Точный календарь 1930–2030 · Триада даты</div>
+            <div class="section-title">Астро-морфологический калькулятор</div>
+          </div>
+          <div class="field" style="min-width:210px;">
+            <input id="astroStandaloneDate" type="date" value="1972-03-28" />
+          </div>
+        </div>
+
+        <div id="astroStandaloneOutput" class="astro-grid"></div>
+        <div id="astroSynergyBox" class="advice-bar" style="margin-top:16px;"></div>
+
+        <div style="margin-top:24px;">
+          <div class="kicker">Планетарная морфодиагностика</div>
+          <div class="section-title" style="margin-bottom:6px;">Проекция 7 планет на зоны лица</div>
+          <div id="planetaryGrid" class="planet-grid"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Gemini BYOK Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="kicker">Режим BYOK · Bring Your Own Key</div>
+      <h3>Подключение Gemini API</h3>
+      <p>
+        Ключ хранится <strong>только в localStorage вашего браузера</strong> и отправляется напрямую в Google API. В коде на GitHub Pages его нет.
+      </p>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="geminiKeyInput">Gemini API Key (AI Studio)</label>
+        <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="geminiModelSelect">Модель</label>
+        <select id="geminiModelSelect">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (быстрая)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (максимальная глубина)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button id="clearKeyBtn" class="btn-secondary" type="button">Удалить ключ</button>
+        <button id="closeModalBtn" class="btn-secondary" type="button">Закрыть</button>
+        <button id="saveKeyBtn" class="tts-btn" type="button" style="padding:9px 15px;">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    // =========================================================================
+    // 1. ASTROLOGY ENGINE (Exact Chinese New Year 1930-2030 + Fixed Elements)
+    // =========================================================================
+    // [month, day] of Chinese New Year for years 1930..2030
+    const CNY_DATES = {
+      1930:[1,30],1931:[2,17],1932:[2,6],1933:[1,26],1934:[2,14],1935:[2,4],1936:[1,24],1937:[2,11],1938:[1,31],1939:[2,19],
+      1940:[2,8],1941:[1,27],1942:[2,15],1943:[2,5],1944:[1,25],1945:[2,13],1946:[2,2],1947:[1,22],1948:[2,10],1949:[1,29],
+      1950:[2,17],1951:[2,6],1952:[1,27],1953:[2,14],1954:[2,3],1955:[1,24],1956:[2,12],1957:[1,31],1958:[2,18],1959:[2,8],
+      1960:[1,28],1961:[2,15],1962:[2,5],1963:[1,25],1964:[2,13],1965:[2,2],1966:[1,21],1967:[2,9],1968:[1,30],1969:[2,17],
+      1970:[2,6],1971:[1,27],1972:[2,15],1973:[2,3],1974:[1,23],1975:[2,11],1976:[1,31],1977:[2,18],1978:[2,7],1979:[1,28],
+      1980:[2,16],1981:[2,5],1982:[1,25],1983:[2,13],1984:[2,2],1985:[2,20],1986:[2,9],1987:[1,29],1988:[2,17],1989:[2,6],
+      1990:[1,27],1991:[2,15],1992:[2,4],1993:[1,23],1994:[2,10],1995:[1,31],1996:[2,19],1997:[2,7],1998:[1,28],1999:[2,16],
+      2000:[2,5],2001:[1,24],2002:[2,12],2003:[2,1],2004:[1,22],2005:[2,9],2006:[1,29],2007:[2,18],2008:[2,7],2009:[1,26],
+      2010:[2,14],2011:[2,3],2012:[1,23],2013:[2,10],2014:[1,31],2015:[2,19],2016:[2,8],2017:[1,28],2018:[2,16],2019:[2,5],
+      2020:[1,25],2021:[2,12],2022:[2,1],2023:[1,22],2024:[2,10],2025:[1,29],2026:[2,17],2027:[2,6],2028:[1,26],2029:[2,13],2030:[2,3]
+    };
+
+    const ZODIAC_SIGNS = [
+      { id: 'capricorn', name: 'Козерог', symbol: '♑', startM: 12, startD: 22, endM: 1, endD: 19, element: 'Земля', planet: 'Сатурн', traits: ['стратегическая выдержка', 'системность', 'ответственность'] },
+      { id: 'aquarius',  name: 'Водолей', symbol: '♒', startM: 1, startD: 20, endM: 2, endD: 18, element: 'Воздух', planet: 'Уран', traits: ['независимое мышление', 'визионерство', 'свобода от шаблонов'] },
+      { id: 'pisces',    name: 'Рыбы', symbol: '♓', startM: 2, startD: 19, endM: 3, endD: 20, element: 'Вода', planet: 'Нептун', traits: ['глубокая интуиция', 'тонкая эмпатия', 'образное мышление'] },
+      { id: 'aries',     name: 'Овен', symbol: '♈', startM: 3, startD: 21, endM: 4, endD: 19, element: 'Огонь', planet: 'Марс', traits: ['инициативность', 'прямота', 'высокий стартовый импульс'] },
+      { id: 'taurus',    name: 'Телец', symbol: '♉', startM: 4, startD: 20, endM: 5, endD: 20, element: 'Земля', planet: 'Венера', traits: ['устойчивость', 'вкус к качеству', 'практическая хватка'] },
+      { id: 'gemini',    name: 'Близнецы', symbol: '♊', startM: 5, startD: 21, endM: 6, endD: 20, element: 'Воздух', planet: 'Меркурий', traits: ['быстрая адаптация', 'гибкость в общении', 'любознательность'] },
+      { id: 'cancer',    name: 'Рак', symbol: '♋', startM: 6, startD: 21, endM: 7, endD: 22, element: 'Вода', planet: 'Луна', traits: ['эмоциональная память', 'защитный инстинкт', 'чуткость'] },
+      { id: 'leo',       name: 'Лев', symbol: '♌', startM: 7, startD: 23, endM: 8, endD: 22, element: 'Огонь', planet: 'Солнце', traits: ['лидерский авторитет', 'великодушие', 'яркая подача'] },
+      { id: 'virgo',     name: 'Дева', symbol: '♍', startM: 8, startD: 23, endM: 9, endD: 22, element: 'Земля', planet: 'Меркурий', traits: ['внимание к деталям', 'методичность', 'точность'] },
+      { id: 'libra',     name: 'Весы', symbol: '♎', startM: 9, startD: 23, endM: 10, endD: 22, element: 'Воздух', planet: 'Венера', traits: ['дипломатичность', 'чувство баланса', 'эстетика'] },
+      { id: 'scorpio',   name: 'Скорпион', symbol: '♏', startM: 10, startD: 23, endM: 11, endD: 21, element: 'Вода', planet: 'Плутон', traits: ['волевая концентрация', 'проницательность', 'стойкость в кризисах'] },
+      { id: 'sagittarius', name: 'Стрелец', symbol: '♐', startM: 11, startD: 22, endM: 12, endD: 21, element: 'Огонь', planet: 'Юпитер', traits: ['масштабное видение', 'свободолюбие', 'стремление к росту'] }
+    ];
+
+    const DECAN_SUBRULERS = {
+      aries: ['Марс', 'Солнце', 'Юпитер'], taurus: ['Венера', 'Меркурий', 'Сатурн'],
+      gemini: ['Меркурий', 'Венера', 'Уран'], cancer: ['Луна', 'Плутон', 'Нептун'],
+      leo: ['Солнце', 'Юпитер', 'Марс'], virgo: ['Меркурий', 'Сатурн', 'Венера'],
+      libra: ['Венера', 'Уран', 'Меркурий'], scorpio: ['Плутон', 'Нептун', 'Луна'],
+      sagittarius: ['Юпитер', 'Марс', 'Солнце'], capricorn: ['Сатурн', 'Венера', 'Меркурий'],
+      aquarius: ['Уран', 'Меркурий', 'Венера'], pisces: ['Нептун', 'Луна', 'Плутон']
+    };
+
+    const DAY_PLANETS = {
+      1: { planet: 'Солнце', archetype: 'Лидер-Первопроходец', desc: 'привычка действовать самостоятельно и брать на себя инициативу' },
+      2: { planet: 'Луна', archetype: 'Интуитивный Дипломат', desc: 'чуткость к настроению людей и умение договариваться без давления' },
+      3: { planet: 'Юпитер', archetype: 'Масштабный Вдохновитель', desc: 'широкий взгляд, живой оптимизм и тяга к большим задачам' },
+      4: { planet: 'Уран / Сатурн', archetype: 'Системный Архитектор', desc: 'опора на порядок, факты и нестандартный инженерный подход' },
+      5: { planet: 'Меркурий', archetype: 'Адаптивный Новатор', desc: 'быстрая реакция, мобильность и лёгкость в освоении нового' },
+      6: { planet: 'Венера', archetype: 'Эстет и Гармонизатор', desc: 'развитый вкус, притягательность и умение сглаживать конфликты' },
+      7: { planet: 'Нептун / Кету', archetype: 'Глубинный Аналитик', desc: 'исследовательский ум, сдержанность и поиск настоящих причин' },
+      8: { planet: 'Сатурн / Плутон', archetype: 'Стратегический Управленец', desc: 'выдержка под давлением и умение играть вдолгую' },
+      9: { planet: 'Марс', archetype: 'Рыцарь Действия', desc: 'решительность, прямой напор и быстрый переход от слов к делу' }
+    };
+
+    const EASTERN_ANIMALS = [
+      { name: 'Крыса', symbol: '🐀', trait: 'находчивость и трезвый расчёт' },
+      { name: 'Бык', symbol: '🐂', trait: 'упорство и методичная надёжность' },
+      { name: 'Тигр', symbol: '🐅', trait: 'смелость и яркий напор' },
+      { name: 'Кролик', symbol: '🐇', trait: 'дипломатия и тонкое чутье момента' },
+      { name: 'Дракон', symbol: '🐉', trait: 'масштаб амбиций и магнетизм' },
+      { name: 'Змея', symbol: '🐍', trait: 'стратегическая мудрость и хладнокровие' },
+      { name: 'Лошадь', symbol: '🐎', trait: 'динамика и независимый нрав' },
+      { name: 'Коза', symbol: '🐐', trait: 'творческая гибкость и чувство стиля' },
+      { name: 'Обезьяна', symbol: '🐒', trait: 'изобретательность и острый ум' },
+      { name: 'Петух', symbol: '🐓', trait: 'прямолинейность и перфекционизм' },
+      { name: 'Собака', symbol: '🐕', trait: 'верность принципам и обострённое чувство правды' },
+      { name: 'Свинья', symbol: '🐗', trait: 'жизнестойкость, щедрость и практичность' }
+    ];
+
+    // FIXED ORDER: (year - 4) % 10 -> 0,1 Wood; 2,3 Fire; 4,5 Earth; 6,7 Metal; 8,9 Water
+    // Example: 1972 -> (1972 - 4) = 1968 -> % 10 = 8 -> Water Rat (Водяная Крыса)!
+    const EASTERN_ELEMENTS = ['Дерево', 'Огонь', 'Земля', 'Металл', 'Вода'];
+
+    const SYNERGY_MATRIX = {
+      'Огонь+Огонь': 'двойной заряд энергии: человек быстро загорается и действует решительно, но ему важно вовремя сбавлять темп, чтобы не выгорать.',
+      'Огонь+Земля': 'напор подкреплён практичностью: смелые идеи не остаются в воздухе, а доводятся до осязаемого результата.',
+      'Огонь+Металл': 'жёсткий внутренний стержень: прямота, принципиальность и умение продавливать решения в сложных условиях.',
+      'Огонь+Вода': 'сильный контраст между внешним импульсом и внутренней глубиной: за решительностью скрывается очень тонкая интуиция.',
+      'Огонь+Дерево': 'энергия роста: идеи быстро масштабируются и легко заряжают окружающих.',
+      'Земля+Огонь': 'спокойный, расчётливый характер, который в критический момент способен на неожиданно резкий рывок.',
+      'Земля+Земля': 'максимальная устойчивость: опора на проверенные факты, терпение и надёжность.',
+      'Земля+Металл': 'высокая дисциплина и требовательность к качеству — как к себе, так и к окружающим.',
+      'Земля+Вода': 'практичность в союзе с гибкостью: человек умеет и считать ресурсы, и тонко чувствовать людей.',
+      'Земля+Дерево': 'поступательное движение: умение выстраивать долгие проекты шаг за шагом без суеты.',
+      'Воздух+Огонь': 'живой интеллектуальный драйв: быстрая речь, свежие идеи и заметная харизма.',
+      'Воздух+Земля': 'трезвая аналитика: абстрактные мысли легко превращаются в понятные рабочие схемы.',
+      'Воздух+Металл': 'острый критический ум, ясность формулировок и нежелание подстраиваться под чужие правила.',
+      'Воздух+Вода': 'сочетание логики и чутья: человек одинаково хорошо считывает и аргументы, и скрытый подтекст.',
+      'Воздух+Дерево': 'широта взглядов, новаторство и талант объединять вокруг себя разных людей.',
+      'Вода+Огонь': 'внутренний магнетизм: высокая эмоциональная плотность, дающая сильное влияние на собеседников.',
+      'Вода+Земля': 'интуитивный прагматизм: глубокое предчувствие подкреплено выдержкой и трезвым расчётом.',
+      'Вода+Металл': 'стальной самоконтроль: тонкая восприимчивость спрятана за собранным и сдержанным фасадом.',
+      'Вода+Вода': 'глубокая эмпатия, богатое воображение и острое ощущение скрытых мотивов.',
+      'Вода+Дерево': 'живая адаптивность, мягкая сила и способность быстро обновляться после перемен.'
+    };
+
+    const PLANETARY_MORPHOLOGY = [
+      { symbol: '☉', planet: 'Солнце', zone: 'Лоб и верхняя треть', markers: 'высокий открытый лоб, ясная симметрия', synthesis: 'авторитет, масштаб мышления, потребность в самореализации и лидерстве.' },
+      { symbol: '☽', planet: 'Луна', zone: 'Глаза и нижние веки', markers: 'мягкий взгляд, округлость орбит, выразительность', synthesis: 'эмпатия, эмоциональная память, чувствительность к атмосфере и безопасности.' },
+      { symbol: '☿', planet: 'Меркурий', zone: 'Брови и переносица', markers: 'подвижные чёткие брови, узкая точная переносица', synthesis: 'скорость обработки информации, вербальный интеллект, аналитический склад.' },
+      { symbol: '♀', planet: 'Венера', zone: 'Губы и фильтрум', markers: 'объёмный вермильон, чёткая арка Купидона, мягкие линии', synthesis: 'чувственность, вкус, эмоциональная щедрость и дипломатичность.' },
+      { symbol: '♂', planet: 'Марс', zone: 'Скулы и углы челюсти', markers: 'выраженный костный рельеф, плотная нижняя треть', synthesis: 'бойцовская выдержка, напор, способность держать удар и продавливать решения.' },
+      { symbol: '♃', planet: 'Юпитер', zone: 'Спинка и крылья носа', markers: 'выраженная спинка носа, уверенное основание', synthesis: 'стратегический размах, амбиции, организаторская хватка и масштаб целей.' },
+      { symbol: '♄', planet: 'Сатурн', zone: 'Подбородок и костный овал', markers: 'структурированный подбородок, чёткий контур лица', synthesis: 'дисциплина, выносливость, системность и верность долгим целям.' }
+    ];
+
+    function calculateAstro(dateStr) {
+      if (!dateStr) return null;
+      const [yStr, mStr, dStr] = dateStr.split('-');
+      const year = parseInt(yStr, 10);
+      const month = parseInt(mStr, 10);
+      const day = parseInt(dStr, 10);
+      if (!year || !month || !day) return null;
+
+      let sign = ZODIAC_SIGNS[0];
+      for (const z of ZODIAC_SIGNS) {
+        if (z.startM === 12 && z.endM === 1) {
+          if ((month === 12 && day >= z.startD) || (month === 1 && day <= z.endD)) { sign = z; break; }
+        } else if ((month === z.startM && day >= z.startD) || (month === z.endM && day <= z.endD)) {
+          sign = z; break;
+        }
+      }
+
+      let dayOffset = 0;
+      if (month === sign.startM) {
+        dayOffset = day - sign.startD;
+      } else {
+        const daysInStartMonth = new Date(year, sign.startM, 0).getDate();
+        dayOffset = (daysInStartMonth - sign.startD) + day;
+      }
+      const decan = dayOffset < 10 ? 1 : (dayOffset < 20 ? 2 : 3);
+      const decanSubRuler = (DECAN_SUBRULERS[sign.id] || [sign.planet, sign.planet, sign.planet])[decan - 1];
+
+      let dayRoot = day;
+      while (dayRoot > 9) dayRoot = String(dayRoot).split('').reduce((a, b) => a + Number(b), 0);
+      const dayMeta = DAY_PLANETS[dayRoot] || DAY_PLANETS[1];
+
+      // Exact Eastern Year adjustment for dates before Chinese New Year
+      let easternYear = year;
+      let shiftedBeforeCNY = false;
+      const cny = CNY_DATES[year];
+      if (cny) {
+        if (month < cny[0] || (month === cny[0] && day < cny[1])) {
+          easternYear = year - 1;
+          shiftedBeforeCNY = true;
+        }
+      } else if (month === 1 || (month === 2 && day < 4)) {
+        easternYear = year - 1;
+        shiftedBeforeCNY = true;
+      }
+
+      const animalIdx = ((easternYear - 4) % 12 + 12) % 12;
+      const elemIdx = Math.floor((((easternYear - 4) % 10 + 10) % 10) / 2);
+      const easternAnimal = EASTERN_ANIMALS[animalIdx];
+      const easternElement = EASTERN_ELEMENTS[elemIdx];
+      const polarity = easternYear % 2 === 0 ? 'Ян' : 'Инь';
+      const synergy = SYNERGY_MATRIX[`${sign.element}+${easternElement}`] || 'сбалансированное сочетание двух стихий.';
+
+      // Astronomical Moon Sign calculation (Jean Meeus simplified ecliptic longitude for 12:00 UTC)
+      const jd = (Date.UTC(year, month - 1, day, 12, 0, 0) / 86400000) + 2440587.5;
+      const dDays = jd - 2451545.0; // days since J2000.0
+      const L = (218.316 + 13.176396 * dDays) % 360;
+      const M = ((134.963 + 13.064993 * dDays) % 360) * Math.PI / 180;
+      const moonLon = (((L + 6.289 * Math.sin(M)) % 360) + 360) % 360;
+      const MOON_SIGNS = [
+        { name: 'Овен', trait: 'в стрессе реагирует мгновенно и прямо, быстро вспыхивает и быстро отходит' },
+        { name: 'Телец', trait: 'ищет опору в комфорте, предсказуемости и осязаемой стабильности' },
+        { name: 'Близнецы', trait: 'проживает эмоции через разговор, анализ и смену впечатлений' },
+        { name: 'Рак', trait: 'глубоко привязывается к своим и тонко чувствует атмосферу вокруг' },
+        { name: 'Лев', trait: 'нуждается в искреннем признании и отвечает на уважение большим великодушием' },
+        { name: 'Дева', trait: 'успокаивается через порядок, конкретный план и полезное дело' },
+        { name: 'Весы', trait: 'стремится к душевному равновесию и тяжело переносит грубые конфликты' },
+        { name: 'Скорпион', trait: 'переживает чувства глубоко внутри и редко показывает уязвимость чужим' },
+        { name: 'Стрелец', trait: 'восстанавливается через свободу, движение и поиск нового смысла' },
+        { name: 'Козерог', trait: 'держит эмоции под строгим контролем и опирается на выдержку' },
+        { name: 'Водолей', trait: 'сохраняет внутреннюю дистанцию и ценит личную свободу в эмоциях' },
+        { name: 'Рыбы', trait: 'обладает тонким чутьем и быстро считывает настроение собеседника' }
+      ];
+      const moonSign = MOON_SIGNS[Math.floor(moonLon / 30) % 12];
+
+      // Life Path Number (sum of all digits of birth date)
+      let lifePath = `${year}${month}${day}`.split('').reduce((a, b) => a + Number(b), 0);
+      while (lifePath > 9 && lifePath !== 11 && lifePath !== 22) {
+        lifePath = String(lifePath).split('').reduce((a, b) => a + Number(b), 0);
+      }
+      const LIFE_PATH_DESC = {
+        1: 'путь самостоятельного автора и первопроходца',
+        2: 'путь дипломата, партнёра и тонкого медиатора',
+        3: 'путь творческой выразительности и вдохновения',
+        4: 'путь системного строителя и мастера порядка',
+        5: 'путь свободы, перемен и живого опыта',
+        6: 'путь гармонии, ответственности и заботы о своём круге',
+        7: 'путь глубокого исследователя и искателя сути',
+        8: 'путь управления ресурсами, масштаба и сильной воли',
+        9: 'путь широкого взгляда, зрелости и завершения больших циклов',
+        11: 'мастер-число 11: обострённая интуиция и нестандартное видение',
+        22: 'мастер-число 22: способность воплощать масштабные практические системы'
+      };
+
+      return {
+        dateStr, day, month, year, easternYear, shiftedBeforeCNY,
+        sign, decan, decanSubRuler,
+        dayRoot, dayMeta,
+        moonSign, lifePath, lifePathDesc: LIFE_PATH_DESC[lifePath] || LIFE_PATH_DESC[1],
+        easternAnimal, easternElement, polarity,
+        synergy
+      };
+    }
+
+    // =========================================================================
+    // 2. MEDIAPIPE 3D FACE LANDMARKER + 52 BLENDSHAPES + CALIBRATED GEOMETRY
+    // =========================================================================
+    let faceLandmarker = null;
+    let currentImageElement = null;
+    let lastLandmarks = null;
+    let lastReport = null;
+    let showMesh = true;
+    let showAxes = true;
+    let cameraStream = null;
+
+    const statusText = document.getElementById('engineStatusText');
+    const latencyText = document.getElementById('engineLatency');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+
+    async function initMediaPipe() {
+      const create = async (delegate) => {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        return FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate
+          },
+          runningMode: "IMAGE",
+          numFaces: 1,
+          outputFaceBlendshapes: true
+        });
+      };
+
+      try {
+        statusText.textContent = 'Инициализация MediaPipe (478 точек + 52 мимики)...';
+        faceLandmarker = await create("GPU");
+        statusText.textContent = '3D-движок MediaPipe готов';
+        statusText.style.color = '#6ee7b7';
+        if (currentImageElement) analyzeBtn.disabled = false;
+      } catch {
+        try {
+          faceLandmarker = await create("CPU");
+          statusText.textContent = '3D-движок MediaPipe (CPU) готов';
+          statusText.style.color = '#6ee7b7';
+          if (currentImageElement) analyzeBtn.disabled = false;
+        } catch {
+          statusText.textContent = 'Ошибка загрузки 3D-модели (проверьте сеть)';
+          statusText.style.color = '#fb7185';
+        }
+      }
+    }
+
+    function dist2D(a, b, w, h) {
+      return Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
+    }
+
+    function parseBlendshapes(blendshapesResult) {
+      const map = {};
+      if (blendshapesResult && blendshapesResult.length && blendshapesResult[0].categories) {
+        for (const c of blendshapesResult[0].categories) {
+          map[c.categoryName] = c.score;
+        }
+      }
+      const smile = ((map.mouthSmileLeft || 0) + (map.mouthSmileRight || 0)) / 2;
+      const smileAsym = Math.abs((map.mouthSmileLeft || 0) - (map.mouthSmileRight || 0));
+      const browTension = ((map.browDownLeft || 0) + (map.browDownRight || 0)) / 2;
+      const browRaise = map.browInnerUp || 0;
+      const squint = ((map.eyeSquintLeft || 0) + (map.eyeSquintRight || 0)) / 2;
+      const lipPress = ((map.mouthPressLeft || 0) + (map.mouthPressRight || 0)) / 2;
+
+      const dimplerL = map.mouthDimpleLeft || 0;
+      const dimplerR = map.mouthDimpleRight || 0;
+      const contemptAsym = +Math.abs(dimplerL - dimplerR).toFixed(2);
+      const mouthFrown = +(((map.mouthFrownLeft || 0) + (map.mouthFrownRight || 0)) / 2).toFixed(2);
+      const mouthPucker = +(map.mouthPucker || 0).toFixed(2);
+
+      return {
+        smile: +smile.toFixed(2),
+        smileAsym: +smileAsym.toFixed(2),
+        browTension: +browTension.toFixed(2),
+        browRaise: +browRaise.toFixed(2),
+        squint: +squint.toFixed(2),
+        lipPress: +lipPress.toFixed(2),
+        contemptAsym,
+        mouthFrown,
+        mouthPucker
+      };
+    }
+
+    function computeBiometrics(lm, w, h, expr) {
+      const topForehead = lm[10];
+      const glabella = lm[9];
+      const nasion = lm[168];
+      const noseTip = lm[1];
+      const subnasale = lm[2];
+      const menton = lm[152];
+
+      const leftForehead = lm[54], rightForehead = lm[284];
+      const leftCheek = lm[234], rightCheek = lm[454];
+      const leftJaw = lm[172], rightJaw = lm[397];
+      const leftChin = lm[149], rightChin = lm[378];
+
+      const leftEyeOuter = lm[33], leftEyeInner = lm[133];
+      const rightEyeInner = lm[362], rightEyeOuter = lm[263];
+      const leftEyeTop = lm[159], leftEyeBot = lm[145];
+      const rightEyeTop = lm[386], rightEyeBot = lm[374];
+
+      const noseLeft = lm[129], noseRight = lm[358];
+      const upperLipTop = lm[0], upperLipInner = lm[13];
+      const lowerLipInner = lm[14], lowerLipBot = lm[17];
+      const mouthLeft = lm[61], mouthRight = lm[291];
+
+      const lBrowIn = lm[107], lBrowMid = lm[105], lBrowOut = lm[70];
+      const rBrowIn = lm[336], rBrowMid = lm[334], rBrowOut = lm[300];
+
+      // 1. CALIBRATED Facial Thirds (v1.2 proven multiplier 2.35)
+      const rawUpper = dist2D(topForehead, glabella, w, h) * 2.35;
+      const midThird = dist2D(glabella, subnasale, w, h);
+      const lowerThird = dist2D(subnasale, menton, w, h);
+      const totalH = rawUpper + midThird + lowerThird;
+
+      const upperPct = +(rawUpper / totalH * 100).toFixed(1);
+      const midPct = +(midThird / totalH * 100).toFixed(1);
+      const lowerPct = +(lowerThird / totalH * 100).toFixed(1);
+
+      // 2. Head Yaw & Pitch
+      const noseToLeft = dist2D(noseTip, leftCheek, w, h);
+      const noseToRight = dist2D(noseTip, rightCheek, w, h);
+      const yawAsymmetry = +(Math.abs(noseToLeft - noseToRight) / Math.max(noseToLeft, noseToRight, 1)).toFixed(2);
+      const isTurned = yawAsymmetry > 0.22;
+
+      const cheekMidY = ((leftCheek.y + rightCheek.y) / 2) * h;
+      const pitchIndex = +((noseTip.y * h - cheekMidY) / Math.max(midThird, 1)).toFixed(2);
+      const isChinUp = pitchIndex < -0.18;
+
+      // 3. Width ratios & 6 Face Shapes
+      const foreheadWidth = dist2D(leftForehead, rightForehead, w, h);
+      const faceWidth = dist2D(leftCheek, rightCheek, w, h);
+      const jawWidth = dist2D(leftJaw, rightJaw, w, h);
+      const chinWidth = dist2D(leftChin, rightChin, w, h);
+
+      const jawToCheekRatio = +(jawWidth / faceWidth).toFixed(3);
+      const foreheadToJawRatio = +(foreheadWidth / Math.max(jawWidth, 1)).toFixed(3);
+      const chinSharpness = +(chinWidth / Math.max(jawWidth, 1)).toFixed(3);
+      const faceAspect = +(totalH / faceWidth).toFixed(3);
+
+      let faceShape = 'Овальная';
+      if (faceAspect <= 1.38 && jawToCheekRatio >= 0.79) faceShape = 'Квадратная';
+      else if (faceAspect <= 1.38 && jawToCheekRatio < 0.79) faceShape = 'Круглая';
+      else if (jawToCheekRatio <= 0.71 && foreheadToJawRatio >= 1.13) faceShape = 'Треугольная';
+      else if (foreheadToJawRatio >= 1.07 && jawToCheekRatio > 0.71 && jawToCheekRatio < 0.80) faceShape = 'Трапециевидная';
+      else if (faceAspect >= 1.58) faceShape = 'Длинная';
+
+      // 4. Eyes
+      const leftEyeW = dist2D(leftEyeOuter, leftEyeInner, w, h);
+      const rightEyeW = dist2D(rightEyeInner, rightEyeOuter, w, h);
+      const avgEyeW = (leftEyeW + rightEyeW) / 2;
+      const intercanthal = dist2D(leftEyeInner, rightEyeInner, w, h);
+      const eyeSpacingRatio = +(intercanthal / avgEyeW).toFixed(3);
+
+      const leftEyeH = dist2D(leftEyeTop, leftEyeBot, w, h);
+      const rightEyeH = dist2D(rightEyeTop, rightEyeBot, w, h);
+      const eyeOpennessRatio = +(((leftEyeH + rightEyeH) / 2) / avgEyeW).toFixed(3);
+      const eyeAsymDiff = +((leftEyeH - rightEyeH) / Math.max(leftEyeH, rightEyeH, 1)).toFixed(2);
+      const eyeAsym = Math.abs(eyeAsymDiff) >= 0.10 ? (eyeAsymDiff > 0 ? 'right_larger' : 'left_larger') : 'balanced';
+
+      const rollRad = Math.atan2((rightEyeInner.y - leftEyeInner.y) * h, (rightEyeInner.x - leftEyeInner.x) * w);
+      const lTilt = Math.atan2((leftEyeInner.y - leftEyeOuter.y) * h, (leftEyeInner.x - leftEyeOuter.x) * w) - rollRad;
+      const rTilt = Math.atan2((rightEyeInner.y - rightEyeOuter.y) * h, (rightEyeOuter.x - rightEyeInner.x) * w) + rollRad;
+      const canthalTiltDeg = +(((lTilt + rTilt) / 2) * (180 / Math.PI)).toFixed(1);
+
+      // 5. Nose & Philtrum
+      const noseWidth = dist2D(noseLeft, noseRight, w, h);
+      const noseToIntercanthal = +(noseWidth / intercanthal).toFixed(3);
+      const philtrumLen = dist2D(subnasale, upperLipTop, w, h);
+      const philtrumRatio = +(philtrumLen / Math.max(lowerThird, 1)).toFixed(3);
+
+      // 6. Lips
+      const mouthW = dist2D(mouthLeft, mouthRight, w, h);
+      const upperLipH = dist2D(upperLipTop, upperLipInner, w, h);
+      const lowerLipH = dist2D(lowerLipInner, lowerLipBot, w, h);
+      const lipFullnessRatio = +((upperLipH + lowerLipH) / mouthW).toFixed(3);
+      const lipBalanceRatio = +(lowerLipH / Math.max(1, upperLipH)).toFixed(2);
+      const mouthCenterY = ((upperLipInner.y + lowerLipInner.y) / 2) * h;
+      const cornersY = ((mouthLeft.y + mouthRight.y) / 2) * h;
+      const lipCornerLift = +((mouthCenterY - cornersY) / Math.max(mouthW, 1) * 100).toFixed(1);
+
+      // 7. Eyebrows
+      const lBrowBaseY = ((lBrowIn.y + lBrowOut.y) / 2) * h;
+      const rBrowBaseY = ((rBrowIn.y + rBrowOut.y) / 2) * h;
+      const browArchHeight = +((((lBrowBaseY - lBrowMid.y * h) + (rBrowBaseY - rBrowMid.y * h)) / 2) / avgEyeW).toFixed(3);
+      const browToEyeDist = +(((dist2D(lBrowMid, leftEyeTop, w, h) + dist2D(rBrowMid, rightEyeTop, w, h)) / 2) / avgEyeW).toFixed(3);
+      const browSpacingRatio = +(dist2D(lBrowIn, rBrowIn, w, h) / avgEyeW).toFixed(3);
+
+      // 8. Symmetry
+      const pairs = [[234, 454], [172, 397], [33, 263], [133, 362], [61, 291], [105, 334]];
+      const midX = (nasion.x + subnasale.x + menton.x) / 3 * w;
+      let asymSum = 0;
+      for (const [li, ri] of pairs) {
+        const dl = Math.abs(lm[li].x * w - midX);
+        const dr = Math.abs(lm[ri].x * w - midX);
+        asymSum += Math.abs(dl - dr) / Math.max(dl, dr, 1);
+      }
+      const symmetryPct = +(Math.max(72, Math.min(99.4, (1 - (asymSum / pairs.length) * 0.65) * 100))).toFixed(1);
+
+      // 9. Louis Corman Morphopsychology (Frame: Dilated vs Retracted; Receptors: Open vs Selective)
+      const cormanFrame = faceAspect <= 1.41 ? 'Расширенный (Дилатационный)' : (faceAspect >= 1.54 ? 'Суженный (Ретракционный)' : 'Смешанный (Адаптивный)');
+      const receptorScore = (eyeOpennessRatio >= 0.34 ? 1 : 0) + (lipFullnessRatio >= 0.31 ? 1 : 0) + (noseToIntercanthal >= 1.08 ? 1 : 0);
+      const cormanReceptors = receptorScore >= 2 ? 'Открытые рецепторы' : (receptorScore === 0 ? 'Избирательные рецепторы' : 'Сбалансированные рецепторы');
+
+      return {
+        thirds: { upperPct, midPct, lowerPct },
+        faceShape, cormanFrame, cormanReceptors,
+        jawToCheekRatio, foreheadToJawRatio, chinSharpness, faceAspect,
+        eyeSpacingRatio, eyeOpennessRatio, canthalTiltDeg, eyeAsym,
+        noseToIntercanthal, philtrumRatio,
+        lipFullnessRatio, lipBalanceRatio, lipCornerLift,
+        browArchHeight, browToEyeDist, browSpacingRatio,
+        symmetryPct,
+        headRollDeg: +(rollRad * 180 / Math.PI).toFixed(1),
+        yawAsymmetry, isTurned, isChinUp,
+        expr
+      };
+    }
+
+    function pickVar(seedNum, variants) {
+      const idx = Math.abs(Math.round(seedNum * 1000)) % variants.length;
+      return variants[idx];
+    }
+
+    // =========================================================================
+    // 3. MODULAR PROFILER v1.5 (BALANCED 5 AXES + CORMAN + FACS + CHECKTHEFACE)
+    // =========================================================================
+    function buildLocalReport(m, astro, visibleZones, subjectName) {
+      // Equalized starting baseline
+      const scores = { intellect: 56, willpower: 56, empathy: 56, charisma: 56, intuition: 56 };
+      const breakdown = [];
+      const strengths = [];
+      const blindSpots = [];
+      const warnings = [];
+      const microNotes = [];
+      const microTags = [];
+      const weightedAdvice = [];
+
+      const addAdvice = (weight, text) => weightedAdvice.push({ weight, text });
+
+      const s1 = m.symmetryPct * 13 + m.faceAspect * 31 + (astro ? astro.day * 5 : 3);
+      const s2 = m.jawToCheekRatio * 173 + m.lipFullnessRatio * 89 + (astro ? astro.month * 11 : 7);
+      const s3 = m.eyeSpacingRatio * 67 + m.browArchHeight * 127 + (astro ? astro.year : 19);
+      const s4 = m.thirds.upperPct * 29 + m.philtrumRatio * 97 + m.canthalTiltDeg * 7;
+
+      const el = astro ? astro.sign.element : null;
+      const eastEl = astro ? astro.easternElement : null;
+      const isSharpElement = (el === 'Воздух' || el === 'Огонь') || (eastEl === 'Огонь' || eastEl === 'Металл');
+      const hasSharpBrows = visibleZones.includes('eyebrows') && (m.browArchHeight >= 0.24 || m.browToEyeDist <= 0.65 || m.browSpacingRatio <= 0.88);
+      const hasHighForehead = visibleZones.includes('forehead') && m.thirds.upperPct >= 36.0;
+
+      // ---- FACS MICRO-EXPRESSIONS (Paul Ekman + Read People) ----
+      if (m.isTurned) {
+        warnings.push({ type: 'warn', text: 'Голова повёрнута в полупрофиль — точность замеров симметрии и посадки глаз немного снижена. Для эталонного результата лучше фото строго анфас.' });
+      }
+      const isDuchenneSmile = m.expr.smile >= 0.36 && m.expr.squint >= 0.20;
+      const isPanAmericanSmile = m.expr.smile >= 0.26 && m.expr.squint < 0.13;
+      const isContemptSmirk = (m.expr.contemptAsym >= 0.14 || m.expr.smileAsym >= 0.18) && m.expr.smile < 0.45;
+      const isRBF = m.expr.smile < 0.12 && (m.expr.browTension >= 0.24 || (m.expr.squint >= 0.24 && m.expr.lipPress >= 0.20));
+
+      if (isDuchenneSmile) {
+        warnings.push({ type: 'info', text: 'FACS (AU6+AU12): зафиксирована искренняя улыбка Дюшенна — оценка объёма губ скорректирована автоматически.' });
+        microTags.push('AU6+AU12 Улыбка Дюшенна');
+        microNotes.push('Искренняя улыбка с участием глаз снимает напряжение и сразу располагает к открытому контакту.');
+        scores.empathy += 8; scores.charisma += 8;
+      } else if (isContemptSmirk) {
+        microTags.push('AU14 Асимметрия скепсиса');
+        microNotes.push('Лёгкая односторонняя усмешка выдаёт ироничность, внутренний скепсис или чувство превосходства в моменте.');
+        scores.intellect += 4; scores.charisma += 5;
+      } else if (isPanAmericanSmile) {
+        microTags.push('AU12 Социальная улыбка');
+        microNotes.push('Контролируемая вежливая улыбка без участия глаз: человек держит комфортную дистанцию и не открывается сразу.');
+      } else if (isRBF) {
+        microTags.push('AU4 Строгое лицо в покое');
+        microNotes.push('В спокойном состоянии выражение кажется серьёзным и неприступным — это особенность мимических мышц, а не враждебность.');
+      }
+
+      if (m.expr.browTension >= 0.34 && !isRBF) {
+        microTags.push('AU4 Концентрация');
+        microNotes.push('Напряжение в межбровье говорит о привычке глубоко фокусироваться и требовать от себя точности.');
+      }
+      if (m.expr.lipPress >= 0.35) {
+        microTags.push('AU24 Контроль речи');
+        microNotes.push('Плотно сомкнутая линия губ — рефлекс сдержанности и привычка фильтровать каждое слово.');
+      }
+      if (Math.abs(m.headRollDeg) >= 7.0) {
+        microTags.push('Наклон доверия');
+        microNotes.push('Лёгкий наклон головы в сторону — невербальный сигнал открытости и отсутствия агрессии.');
+        scores.empathy += 5;
+      }
+      if (m.isChinUp) {
+        microTags.push('Уверенный ракурс');
+        microNotes.push('Приподнятый подбородок подчёркивает внутреннюю уверенность и желание держаться на равных.');
+        scores.charisma += 5;
+      }
+
+      // ---- MODULAR SENTENCE SLOTS (3x VARIATIONS) ----
+      let thinkingLead = '';
+      let thinkingDetail = '';
+      let workStyle = '';
+      let socialLead = '';
+      let boundaryLead = '';
+      let sensitivityNote = '';
+
+      // 1. FOREHEAD + ELEMENT CONTEXT
+      if (visibleZones.includes('forehead')) {
+        let tag = 'Баланс', obs = `Верхняя треть ${m.thirds.upperPct}%`, meaning = '';
+        if (m.thirds.upperPct >= 36.0) {
+          tag = 'Аналитический склад';
+          meaning = 'Пошаговый, системный ум: сначала раскладывает задачу на факты и риски, и только потом действует.';
+          if (isSharpElement) {
+            thinkingLead = pickVar(s1, [
+              'Мыслит конкретно, расчётливо и структурно: быстро отсекает лишнее и опирается на собственный анализ, а не на чужие эмоции.',
+              'Склад ума аналитический и требовательный: привык сам докопаться до сути, всё просчитать и принимать решения с холодной головой.',
+              'В решениях доминирует трезвый расчёт: быстро схватывает логику процесса и не тратит время на эмоциональные аргументы.'
+            ]);
+          } else {
+            thinkingLead = pickVar(s1, [
+              'Сначала спокойно разбирает ситуацию по полочкам, взвешивает риски и только потом делает шаг.',
+              'Последовательный, вдумчивый стиль мышления: ценит ясность, логику и продуманный план вместо спешки.',
+              'Не рубит с плеча — предпочитает увидеть полную картину и продумать последствия, прежде чем действовать.'
+            ]);
+          }
+          scores.intellect += 14; scores.intuition += 8;
+          strengths.push('Системный ум и умение просчитывать последствия на несколько шагов вперёд');
+          if (!isSharpElement) blindSpots.push('Иногда долго взвешивает варианты там, где проще быстро проверить на практике');
+        } else if (m.thirds.upperPct <= 29.5) {
+          tag = 'Практик действия';
+          meaning = 'Быстрая реакция и опора на проверенный опыт вместо долгих абстрактных рассуждений.';
+          thinkingLead = pickVar(s1, [
+            'Практичный, быстрый ум: проверяет идеи на деле и не любит тратить часы на пустую теорию.',
+            'Опирается на живой опыт и скорость реакции — быстрее включается в реальную работу, чем в долгие обсуждения.',
+            'Мыслит прикладными категориями: лучше сразу протестировать решение в реальности, чем бесконечно его обсуждать.'
+          ]);
+          scores.willpower += 11; scores.charisma += 10;
+          strengths.push('Быстрый переход от идеи к конкретному результату');
+        } else {
+          meaning = 'Здоровый баланс между трезвым расчётом и практическим действием.';
+          thinkingLead = pickVar(s1, [
+            'Решения принимаются взвешенно: без крайностей между бесконечным анализом и импульсивными поступками.',
+            'Уравновешенный склад ума — умеет и просчитать риски, и вовремя перейти к делу.',
+            'Сочетает здравый расчёт с гибкостью: не застревает в теории, но и не бросается в омут с головой.'
+          ]);
+          scores.intellect += 5; scores.intuition += 5;
+        }
+        breakdown.push({ title: 'Лоб и верхняя треть', tag, obs, meaning });
+      }
+
+      // 2. FACE SHAPE & CORMAN MORPHOPSYCHOLOGY
+      if (visibleZones.includes('cheekbones')) {
+        const shapeMap = {
+          'Квадратная': {
+            tag: 'Квадратный тип (Практик)',
+            meaning: 'Деятельный характер с духом соперничества: ценит свободу, личную территорию и проверенные правила.',
+            work: pickVar(s2, [
+              'В делах опирается на практику, выдержку и личный контроль — не боится трудностей и конкуренции.',
+              'Держит удар в сложных задачах и привык полагаться на собственную хватку и дисциплину.',
+              'В работе нацелен на твёрдый результат и чёткие границы ответственности.'
+            ]),
+            adv: pickVar(s3, [
+              'Не давите и не придирайтесь по мелочам — уважение к личной территории и спокойный тон работают лучше всего.',
+              'Приходите с чётким планом и уважайте границы — здесь ценят конкретику и порядок.'
+            ]),
+            sc: { willpower: 12, charisma: 8 }
+          },
+          'Трапециевидная': {
+            tag: 'Трапеция (Прагматик)',
+            meaning: 'Интеллигентный прагматик: ценит факты, гарантии и конкретный результат, не верит пустым обещаниям.',
+            work: pickVar(s2, [
+              'Не верит на слово и опирается только на факты, расчёт и проверяемые гарантии.',
+              'Ценит осязаемый результат и твёрдые договорённости, отсекая пустые обещания.',
+              'Подходит к делам прагматично: важны реальные цифры, качество и предсказуемость.'
+            ]),
+            adv: pickVar(s3, [
+              'Говорите конкретно, подкрепляйте слова фактами и не давайте обещаний, которые не сможете сдержать.',
+              'Опирайтесь на проверяемые гарантии и точность — пустые слова здесь быстро обесцениваются.'
+            ]),
+            sc: { intellect: 9, willpower: 7, charisma: 5 }
+          },
+          'Треугольная': {
+            tag: 'Треугольный тип (Новатор)',
+            meaning: 'Живой, энергичный генератор идей: не любит застоя, упрям и настойчив в движении к своей цели.',
+            work: pickVar(s2, [
+              'Нуждается в динамике и свежих задачах — застой и однообразие быстро гасят интерес.',
+              'Легко генерирует нестандартные ходы и лучше всего раскрывается там, где есть движение.',
+              'Быстро переключается между идеями и любит задачи, где нужен свежий взгляд.'
+            ]),
+            adv: pickVar(s3, [
+              'В серьёзном разговоре сохраняйте спокойный темп, делайте паузы и не пытайтесь перекричать.',
+              'Дайте простор новым идеям и не душите инициативу скучной бюрократией.'
+            ]),
+            sc: { charisma: 12, intuition: 10, intellect: 6 }
+          },
+          'Круглая': {
+            tag: 'Круглый тип (Дипломат)',
+            meaning: 'Миролюбивая подача и умение располагать к себе, за которым часто скрывается заметное честолюбие.',
+            work: pickVar(s2, [
+              'Легко адаптируется к новым условиям и умеет находить компромиссы, не теряя собственной выгоды.',
+              'Действует гибко и дипломатично, выстраивая нужные связи без лишнего давления.',
+              'Умеет сглаживать острые углы и при этом уверенно двигаться к своим целям.'
+            ]),
+            adv: pickVar(s3, [
+              'Подбирайте слова мягко и без лишней резкости — тогда договориться будет очень легко.',
+              'Создайте доброжелательную атмосферу без жёстких ультиматумов — компромисс найдётся быстро.'
+            ]),
+            sc: { empathy: 13, charisma: 12 }
+          },
+          'Длинная': {
+            tag: 'Вытянутый тип (Индивидуалист)',
+            meaning: 'Самостоятельность, рефлексивность и осторожность на старте новых дел; ценит свободу без лишней опеки.',
+            work: pickVar(s2, [
+              'Ценит самостоятельность и собственный темп, не любит навязчивого контроля со стороны.',
+              'Лучше всего работает автономно, когда никто не стоит над душой и не подгоняет.',
+              'Осторожен на старте, но в автономном режиме выдаёт глубокий и качественный результат.'
+            ]),
+            adv: pickVar(s3, [
+              'Не навязывайте непрошеную помощь — дайте пространство и время обдумать предложение.',
+              'Уважайте личный темп и автономию: без давления человек раскрывается намного лучше.'
+            ]),
+            sc: { intuition: 12, intellect: 8, empathy: 5 }
+          },
+          'Овальная': {
+            tag: 'Овальный тип (Интуит)',
+            meaning: 'Быстрая обучаемость, живая интуиция и нелюбовь к жёстким рамкам и навязанной дисциплине.',
+            work: pickVar(s2, [
+              'Быстро схватывает новое и часто полагается на собственное чутье, не любя жёстких формальностей.',
+              'Гибко подстраивается под задачу, сочетая живую интуицию с быстрым обучением.',
+              'Не любит тесных шаблонов — гораздо эффективнее действует, когда есть свобода манёвра.'
+            ]),
+            adv: pickVar(s3, [
+              'Оставляйте свободу манёвра и не загоняйте в жёсткие ультиматумы.',
+              'Обсуждайте общую цель, а способ её достижения лучше оставить на его усмотрение.'
+            ]),
+            sc: { intuition: 12, empathy: 9, charisma: 8 }
+          }
+        };
+        const sh = shapeMap[m.faceShape] || shapeMap['Овальная'];
+        for (const [k, v] of Object.entries(sh.sc)) scores[k] += v;
+        workStyle = sh.work;
+        addAdvice(4, sh.adv);
+        breakdown.push({
+          title: 'Форма лица и каркас (Корман)',
+          tag: sh.tag,
+          obs: `${m.faceShape} · ${m.cormanFrame}`,
+          meaning: `${sh.meaning} ${m.cormanReceptors}.`
+        });
+      }
+
+      // 3. EYES
+      if (visibleZones.includes('eyes')) {
+        let tag = 'Сбалансированные', obs = `KL/PK ${m.eyeSpacingRatio}, кантус ${m.canthalTiltDeg > 0 ? '+' : ''}${m.canthalTiltDeg}°`, meaning = '';
+        const parts = [];
+        if (m.eyeSpacingRatio >= 1.42) {
+          tag = 'Широкая посадка';
+          parts.push('Панорамный взгляд: легче схватывает общую картину и новые идеи, чем скучную монотонную рутину.');
+          thinkingDetail = pickVar(s4, [
+            'Легче работает с крупными задачами и общей картиной, чем с мелкой рутиной.',
+            'Мыслит масштабно и панорамно, но монотонная текучка быстро утомляет.'
+          ]);
+          scores.intuition += 14; scores.charisma += 5;
+          addAdvice(7, pickVar(s4, [
+            'Фиксируйте чёткие сроки и главную цель, не перегружая мелкими деталями.',
+            'Обсуждайте масштаб и смысл задачи, а мелкую рутину лучше структурировать отдельно.'
+          ]));
+        } else if (m.eyeSpacingRatio <= 1.18) {
+          tag = 'Плотная фокусировка';
+          parts.push('Высокий перфекционизм и въедливость к деталям: доверяет прежде всего себе и требует точности.');
+          thinkingDetail = pickVar(s4, [
+            'Замечает мелкие нестыковки и детали, которые другие пропускают мимо глаз, и ждёт такого же стандарта от окружающих.',
+            'Обладает лазерным фокусом на мелочах: любую небрежность или ошибку замечает моментально.'
+          ]);
+          scores.intellect += 11; scores.willpower += 6;
+          blindSpots.push('Высокая требовательность и привычка проверять каждую мелочь');
+          addAdvice(7, 'Готовьте аргументы заранее и не допускайте небрежности в деталях — её сразу заметят.');
+        } else {
+          parts.push('Умеет одинаково уверенно видеть и общий масштаб, и конкретные детали.');
+          scores.empathy += 6; scores.intuition += 5;
+        }
+
+        if (m.canthalTiltDeg >= 3.2) {
+          parts.push('Восходящий уголок глаз добавляет азарта, быстроты реакции и нетерпимости к застою.');
+          scores.charisma += 11; scores.willpower += 5;
+        } else if (m.canthalTiltDeg <= -2.5) {
+          parts.push('Мягкий нисходящий уголок усиливает эмпатию и готовность вникать в чужие переживания.');
+          scores.empathy += 13; scores.intuition += 8;
+        }
+
+        if (m.eyeAsym === 'left_larger') {
+          parts.push('Лёгкая асимметрия (ведущий левый глаз): прагматичность в работе сочетается с романтичностью в личном кругу.');
+        } else if (m.eyeAsym === 'right_larger') {
+          parts.push('Лёгкая асимметрия (ведущий правый глаз): творческий размах в делах и приземлённая практичность в быту.');
+        }
+        meaning = parts.join(' ');
+        breakdown.push({ title: 'Глаза', tag, obs, meaning });
+      }
+
+      // 4. EYEBROWS
+      if (visibleZones.includes('eyebrows')) {
+        let tag = 'Плавная линия', obs = `Изгиб ${m.browArchHeight}, посадка ${m.browToEyeDist}`, meaning = '';
+        if (m.browArchHeight >= 0.24) {
+          tag = 'Треугольный излом';
+          meaning = 'Активность, высокие стандарты и нетерпимость к чужой медлительности; чёткие личные границы.';
+          if (isSharpElement) {
+            boundaryLead = pickVar(s2, [
+              'Границы жёсткие, а позиция бескомпромиссная: уверен в своей правоте, не любит медлительности и сразу пресекает попытки навязать чужое мнение.',
+              'В спорах стоит на своём твёрдо и без уступок — чужие советы принимает только тогда, когда они подкреплены железной логикой.',
+              'Держит высокую планку и не прогибается под давление: попытки командовать или поучать встречают мгновенный отпор.'
+            ]);
+            blindSpots.push('Уверенность в собственной правоте, скепсис к чужим решениям и резкость в формулировках');
+            addAdvice(9, pickVar(s2, [
+              'Разговаривайте на равных, без попыток поучать — опирайтесь на чёткую логику и конкретику.',
+              'Избегайте менторского тона и затянутых вступлений — ценится ясность и уважение к позиции.'
+            ]));
+          } else {
+            boundaryLead = pickVar(s2, [
+              'Личные границы очерчены чётко: навязать чужое мнение или продавить такого человека почти невозможно.',
+              'Собственное пространство и принципы защищает уверенно, без лишнего шума, но и без уступок под давлением.',
+              'Умеет вежливо, но твёрдо обозначить свои рамки, не позволяя нарушать личные договорённости.'
+            ]);
+          }
+          scores.willpower += 9; scores.charisma += 11;
+          strengths.push('Умение отстаивать свою позицию и держать высокий темп в делах');
+        } else if (m.browToEyeDist <= 0.65) {
+          tag = 'Низкая посадка';
+          meaning = 'Быстрая обработка информации, сильная воля и привычка предугадывать слова собеседника.';
+          boundaryLead = 'Держится собранно и прямо: быстро схватывает суть разговора, может перебивать медлительных собеседников и остро реагирует на несправедливую критику.';
+          scores.intellect += 8; scores.willpower += 9;
+          blindSpots.push('При первом знакомстве может казаться слишком строгим или резким');
+          addAdvice(8, 'Переходите к сути без долгих вступлений и избегайте вспыльчивого тона.');
+        } else if (m.browSpacingRatio <= 0.88) {
+          tag = 'Близкая посадка';
+          meaning = 'Умение концентрироваться на одной цели и смело брать сложные задачи, но тяжело признавать свои ошибки.';
+          boundaryLead = 'В спорах держит позицию до конца — признавать ошибки и извиняться первым даётся непросто.';
+          scores.willpower += 9; scores.intellect += 6;
+          blindSpots.push('Сложно признавать свою неправоту и делать первый шаг к примирению');
+        } else if (m.browArchHeight <= 0.13) {
+          tag = 'Прямые';
+          meaning = 'Опора на голые факты, техническую логику и здравый смысл без эмоциональной театральности.';
+          boundaryLead = 'Ценит прямоту и конкретику: предпочитает честный разговор намёкам и недомолвкам.';
+          scores.intellect += 10; scores.willpower += 5;
+          addAdvice(7, 'Избегайте намёков и эмоциональных игр — говорите прямо и по фактам.');
+        } else if (m.browToEyeDist >= 0.94) {
+          tag = 'Высокая посадка';
+          meaning = 'Внешняя лёгкость в общении при высокой избирательности в выборе близких и стремлении к отличному результату.';
+          boundaryLead = 'Разборчив в близком круге и не любит, когда его торопят с оценкой или решением.';
+          scores.empathy += 10; scores.intuition += 8;
+          addAdvice(6, 'Не требуйте мгновенного ответа по новому вопросу — дайте время спокойно всё обдумать.');
+        } else {
+          meaning = 'Гибкость в диалоге и естественная дипломатичность.';
+          boundaryLead = pickVar(s2, [
+            'Личные границы выстроены спокойно, без лишней жёсткости.',
+            'В диалоге держится гибко и дипломатично, не создавая лишнего напряжения.',
+            'Умеет сохранять комфортную дистанцию, оставаясь открытым к конструктивному разговору.'
+          ]);
+          scores.empathy += 10; scores.intuition += 8;
+        }
+        breakdown.push({ title: 'Брови', tag, obs, meaning });
+      }
+
+      // 5. NOSE & PHILTRUM
+      if (visibleZones.includes('nose')) {
+        let tag = 'Гармония', obs = `Средняя треть ${m.thirds.midPct}%, крылья ${m.noseToIntercanthal}`, meaning = '';
+        if (m.noseToIntercanthal >= 1.14) {
+          tag = 'Широкие крылья (Самостоятельность)';
+          meaning = 'Высокая уверенность в своих силах: привык брать ответственность и решать задачи по-своему, не дожидаясь других.';
+          scores.willpower += 9; scores.charisma += 8;
+          strengths.push('Здоровый прагматизм, самостоятельность и опора на реальные ресурсы');
+          addAdvice(5, pickVar(s1, [
+            'Если нужно указать на недочёт, сначала отметьте сильные стороны работы, а затем переходите к правкам.',
+            'Критику подавайте через уважение к уже сделанному — тогда правки примутся без сопротивления.'
+          ]));
+        } else if (m.thirds.midPct >= 36.5) {
+          tag = 'Независимость';
+          meaning = 'Собственное мнение важнее одобрения толпы; скептицизм к непроверенным словам и высокая планка к себе.';
+          scores.intellect += 6; scores.intuition += 6;
+        } else {
+          meaning = 'Соразмерность амбиций и реальных возможностей; ценит своё время и конкретику в разговоре.';
+          scores.empathy += 5; scores.charisma += 5;
+        }
+        breakdown.push({ title: 'Нос и средняя треть', tag, obs, meaning });
+      }
+
+      if (visibleZones.includes('nose') && visibleZones.includes('lips')) {
+        if (m.philtrumRatio <= 0.19) {
+          sensitivityNote = ' При этом внутренне довольно чувствителен к критике и оценке со стороны — конструктивная поддержка работает намного лучше упрёков.';
+          addAdvice(8, 'Избегайте резкой критики при посторонних — искренняя похвала и признание усилий мотивируют гораздо сильнее.');
+          scores.empathy += 6;
+        } else if (m.philtrumRatio >= 0.28) {
+          sensitivityNote = ' Чужое неодобрение редко выбивает из колеи — человек опирается на внутреннюю самооценку.';
+        }
+      }
+
+      // 6. LIPS (CONTEXT-AWARE + 3x VARIATIONS)
+      if (visibleZones.includes('lips')) {
+        const effFullness = m.expr.smile >= 0.42 ? m.lipFullnessRatio * 1.18 : m.lipFullnessRatio;
+        let tag = 'Баланс', obs = `Полнота ${m.lipFullnessRatio}${m.expr.smile >= 0.42 ? ' (учтена улыбка)' : ''}`, meaning = '';
+
+        if (effFullness >= 0.34) {
+          if (isSharpElement && (hasSharpBrows || hasHighForehead)) {
+            tag = 'Яркая прямолинейность';
+            meaning = 'В связке с сильным аналитическим верхом и чёткими бровями выразительные губы дают яркую, конкретную и прямолинейную подачу.';
+            socialLead = pickVar(s3, [
+              'В общении держится ярко, прямолинейно и уверенно: называет вещи своими именами, ценит конкретику и не терпит хождения вокруг да около.',
+              'Говорит прямо, хлёстко и по делу — легко удерживает внимание собеседников и не тратит время на пустые реверансы.'
+            ]);
+            scores.charisma += 14; scores.intellect += 6; scores.willpower += 5;
+            strengths.push('Умение чётко, убедительно и без обиняков доносить свою позицию');
+          } else {
+            tag = 'Эмоциональная открытость';
+            meaning = 'Тёплая, живая подача, искренность и естественное обаяние в разговоре.';
+            socialLead = pickVar(s3, [
+              'В общении человек тёплый, искренний и отзывчивый — легко располагает к себе и не любит сухого формализма.',
+              'Располагает к себе живой, искренней манерой речи и умением слышать настроение собеседника.',
+              'Ценит душевный, человеческий контакт — с таким человеком легко говорить открыто и без лишних масок.'
+            ]);
+            scores.empathy += 16; scores.charisma += 12;
+            strengths.push('Естественное обаяние и умение быстро вызывать доверие');
+            addAdvice(7, pickVar(s3, [
+              'Выстраивайте живой, доверительный контакт — сухой канцелярский тон быстро охлаждает интерес.',
+              'Начинайте разговор с искреннего человеческого внимания, а не с сухих требований.'
+            ]));
+          }
+        } else if (effFullness <= 0.26) {
+          tag = 'Лаконичность и сдержанность';
+          meaning = 'Самоконтроль, точность в словах и нелюбовь к затянутым пустым разговорам.';
+          socialLead = pickVar(s3, [
+            'В общении держится собранно и лаконично: говорит по существу, эмоции держит при себе и не тратит время на пустую болтовню.',
+            'Скуп на лишние слова и дежурные комплименты — предпочитает точность, самоконтроль и разговор по сути.',
+            'Эмоции держит под строгим замком: в диалоге ценит краткость, ясность и уважение к своему времени.'
+          ]);
+          scores.intellect += 8; scores.willpower += 9;
+          blindSpots.push('Сдержанность в эмоциях близкие иногда принимают за холодность');
+          addAdvice(9, pickVar(s3, [
+            'Если нет важной темы, лучше не грузить пустыми разговорами — здесь больше всего ценится лаконичность.',
+            'Говорите сжато и по существу: затянутые эмоциональные вступления только утомляют.'
+          ]));
+        } else {
+          meaning = 'Ровная, уважительная манера общения без крайностей.';
+          socialLead = m.expr.smile >= 0.25
+            ? 'Общается ровно и уважительно: легко находит общий язык, но предпочитает ясность и конкретику.'
+            : pickVar(s3, [
+                'Предпочитает разговор по делу без пустой светской болтовни; в общении держится спокойно и уважительно.',
+                'В диалоге держится сдержанно и корректно — без лишней суеты, но с уважением к собеседнику.'
+              ]);
+          scores.empathy += 8; scores.charisma += 8;
+          addAdvice(6, 'Держите спокойный, деловой ритм беседы без навязчивого панибратства.');
+        }
+
+        if (m.lipBalanceRatio <= 0.90) {
+          meaning += ' Выраженная верхняя губа усиливает харизму и стремление быть в центре внимания.';
+          scores.charisma += 7;
+        }
+        breakdown.push({ title: 'Губы', tag, obs, meaning });
+      }
+
+      // 7. JAW & CHIN
+      if (visibleZones.includes('jaw')) {
+        let tag = 'Сбалансированная', obs = `Челюсть/скулы ${m.jawToCheekRatio}, подбородок ${m.chinSharpness}`, meaning = '';
+        if (m.jawToCheekRatio >= 0.81 || m.thirds.lowerPct >= 36.5) {
+          tag = 'Волевая широкая челюсть';
+          meaning = 'Сильный характер, стремление к лидерству и нетерпимость к нерешительности окружающих.';
+          workStyle += ' ' + pickVar(s4, [
+            'Если цель выбрана, идёт до финала и не сворачивает при первых трудностях.',
+            'Доводит начатое до конца и умеет держать удар там, где другие сдаются.',
+            'Обладает высокой выносливостью и готовностью продавливать результат через сопротивление.'
+          ]);
+          scores.willpower += 13; scores.charisma += 7;
+          strengths.push('Упорство и способность дожимать сложные задачи до результата');
+          blindSpots.push('В спорах бывает трудно отступить, даже если ситуация уже изменилась');
+        } else if (m.chinSharpness <= 0.46 && m.jawToCheekRatio <= 0.77) {
+          tag = 'Острый подбородок (Сопротивление давлению)';
+          meaning = 'Сильное внутреннее упрямство: автоматически даёт отпор, если чувствует, что его пытаются заставить или продавить.';
+          workStyle += ' Не терпит приказов — чем сильнее давление, тем жёстче сопротивление.';
+          addAdvice(9, 'Никогда не давите и не приказывайте — работают только спокойные и логичные доводы.');
+          scores.willpower += 8; scores.intuition += 6;
+        } else if (m.jawToCheekRatio <= 0.72) {
+          tag = 'Узкая челюсть (Компромисс)';
+          meaning = 'Решает спорные вопросы мирно и без агрессии, но на дух не переносит высокомерия и авторитарного тона.';
+          workStyle += ' Вместо лобового столкновения выбирает гибкий манёвр и равноправный диалог.';
+          scores.empathy += 11; scores.intuition += 9;
+          addAdvice(6, 'Общайтесь на равных без командного тона — человек спокойно реагирует на конструктивные предложения.');
+        } else {
+          meaning = 'Ровный внутренний стержень: сочетание гибкости и способности настоять на своём, когда это важно.';
+          scores.willpower += 4; scores.empathy += 4;
+        }
+        breakdown.push({ title: 'Челюсть и подбородок', tag, obs, meaning });
+      }
+
+      // Astro modifiers (balanced across all 5 axes)
+      if (astro) {
+        if (el === 'Огонь') { scores.charisma += 11; scores.willpower += 8; }
+        if (el === 'Земля') { scores.willpower += 9; scores.intellect += 6; }
+        if (el === 'Воздух') { scores.intellect += 9; scores.charisma += 9; }
+        if (el === 'Вода') { scores.intuition += 13; scores.empathy += 11; }
+      }
+
+      for (const k of Object.keys(scores)) scores[k] = Math.max(45, Math.min(96, Math.round(scores[k])));
+      const sortedAxes = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+      const [top1, top2] = [sortedAxes[0][0], sortedAxes[1][0]];
+
+      const ARCHETYPE_MATRIX = {
+        'intellect+willpower': ['Стратег-Архитектор', 'Рационально-волевой склад'],
+        'intellect+empathy': ['Проницательный Дипломат', 'Аналитико-гуманитарный склад'],
+        'intellect+charisma': ['Интеллектуальный Лидер', 'Системно-экспрессивный склад'],
+        'intellect+intuition': ['Визионер-Исследователь', 'Глубинно-аналитический склад'],
+        'willpower+intellect': ['Командир-Тактик', 'Волевой прагматик'],
+        'willpower+charisma': ['Энергичный Реформатор', 'Доминантно-харизматичный склад'],
+        'willpower+empathy': ['Защитник и Наставник', 'Волевой эмпат'],
+        'willpower+intuition': ['Скрытый Стратег', 'Интуитивно-волевой склад'],
+        'empathy+intellect': ['Тонкий Психолог', 'Чувственно-аналитический склад'],
+        'empathy+charisma': ['Магнетичный Коммуникатор', 'Эмоционально-открытый склад'],
+        'empathy+intuition': ['Интуитивный Медиатор', 'Тонкочувствующий склад'],
+        'empathy+willpower': ['Стойкий Миротворец', 'Тёплый, но принципиальный склад'],
+        'charisma+willpower': ['Прирождённый Фронтмен', 'Яркий лидер действия'],
+        'charisma+intellect': ['Оратор-Визионер', 'Интеллектуальная харизма'],
+        'charisma+empathy': ['Вдохновляющий Союзник', 'Социально-эмпатический склад'],
+        'charisma+intuition': ['Артистичный Новатор', 'Образно-харизматичный склад'],
+        'intuition+intellect': ['Системный Провидец', 'Интуитивная аналитика'],
+        'intuition+empathy': ['Глубинный Наблюдатель', 'Эмпатико-интуитивный склад'],
+        'intuition+willpower': ['Кризис-Интуит', 'Решительный визионер'],
+        'intuition+charisma': ['Магнетический Идеолог', 'Интуитивная харизма']
+      };
+
+      const [archetype, temperament] = ARCHETYPE_MATRIX[`${top1}+${top2}`] || ['Сбалансированный Наблюдатель', 'Гармоничный смешанный склад'];
+
+      // Operative Psychotype Mapping (from CheckTheFace 8-psychotype system)
+      let psychotype = 'Сбалансированный';
+      if (m.faceShape === 'Квадратная' || (scores.willpower >= 78 && m.jawToCheekRatio >= 0.80)) psychotype = 'Эпилептоидный (Структура и Контроль)';
+      else if (scores.willpower >= 74 && hasSharpBrows && isSharpElement) psychotype = 'Паранойяльный (Сверхцель и Напор)';
+      else if (scores.charisma >= 78 && m.expr.smile >= 0.30) psychotype = 'Гипертимный (Драйв и Нетворкинг)';
+      else if (scores.charisma >= 76 && m.lipFullnessRatio >= 0.33) psychotype = 'Истероидный (Харизма и Признание)';
+      else if (scores.empathy >= 76 && scores.intuition >= 70) psychotype = 'Эмотивный (Эмпатия и Гармония)';
+      else if (scores.intellect >= 78 && m.faceShape === 'Длинная') psychotype = 'Шизоидный (Концептуальный ум)';
+      else if (m.philtrumRatio <= 0.19 && scores.intellect >= 70) psychotype = 'Тревожно-аналитический (Аудит рисков)';
+      else if (m.expr.mouthFrown >= 0.25 || m.lipCornerLift <= -2.5) psychotype = 'Гипотимный (Глубокая рефлексия)';
+      else psychotype = scores.intellect >= scores.empathy ? 'Аналитико-прагматичный' : 'Дипломатико-эмпатический';
+
+      if (strengths.length < 2) strengths.push('Внутренняя собранность и умение сохранять баланс в переменах');
+      if (strengths.length < 3) strengths.push('Соразмерность здравого смысла и живого восприятия');
+      if (blindSpots.length === 0) blindSpots.push('Высокая планка к себе и ожидание такого же уровня ответственности от других');
+
+      const namePrefix = subjectName ? `${subjectName} — это ` : 'Это ';
+      const storyThinking = [thinkingLead, thinkingDetail, workStyle].filter(Boolean).join(' ');
+      const storySocial = `${socialLead} ${boundaryLead}${sensitivityNote}`.trim();
+
+      // Upgraded Astro Story: Sun + Decan + Moon Sign + Life Path + Eastern Totem
+      let storyAstro = 'Укажите дату рождения, чтобы добавить к портрету астрологический разбор (Солнце, Луну, число пути и восточный год).';
+      if (astro) {
+        storyAstro = `Солнце в знаке ${astro.sign.name} (${astro.decan}-я декада, соуправитель ${astro.decanSubRuler}) и число пути ${astro.lifePath} (${astro.lifePathDesc}) задают базовый вектор: ${astro.dayMeta.desc}. Луна в знаке ${astro.moonSign.name} отвечает за эмоциональную реакцию — ${astro.moonSign.trait}. Восточный год (${astro.easternElement} ${astro.easternAnimal.name}) добавляет ${astro.easternAnimal.trait}, а синергия стихий (${astro.sign.element} + ${astro.easternElement}) — это ${astro.synergy}`;
+      }
+
+      const summary = `${namePrefix}«${archetype}» (${temperament.toLowerCase()}).${astro ? ` Солнце: ${astro.sign.name} · Луна: ${astro.moonSign.name} · ${astro.easternElement} ${astro.easternAnimal.name}.` : ''}`;
+
+      const defaultAdvice = scores.intellect >= scores.empathy
+        ? 'Говорите чётко, без воды и скрытых манипуляций. Аргументы, конкретика и уважение к личному пространству откроют любые двери.'
+        : 'Начинайте с живого, искреннего контакта и понятного контекста. Когда человек чувствует доверие, он легко включается в общее дело.';
+
+      weightedAdvice.sort((a, b) => b.weight - a.weight);
+      const uniqueAdvice = [];
+      for (const item of weightedAdvice) {
+        if (!uniqueAdvice.includes(item.text)) uniqueAdvice.push(item.text);
+        if (uniqueAdvice.length >= 2) break;
+      }
+      const advice = uniqueAdvice.length ? uniqueAdvice.join(' ') : defaultAdvice;
+
+      return {
+        mode: 'local',
+        archetype, temperament, psychotype, summary,
+        storyThinking, storySocial, storyAstro,
+        microTags, microNotes,
+        warnings, breakdown,
+        strengths: strengths.slice(0, 4),
+        blindSpots: blindSpots.slice(0, 3),
+        advice, radarScores: scores, metrics: m, astro
+      };
+    }
+
+    // =========================================================================
+    // 4. OPTIONAL GEMINI BYOK ENGINE
+    // =========================================================================
+    async function runGeminiSynthesis(imageBase64, metrics, astro, visibleZones, subjectName, apiKey, model) {
+      const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+]+;base64,/, '');
+      const hiddenZones = ['forehead', 'eyebrows', 'eyes', 'nose', 'cheekbones', 'lips', 'jaw'].filter(z => !visibleZones.includes(z));
+
+      const prompt = `Ты — опытный психолог-профайлер и астролог. Проанализируй это фото${subjectName ? ` (${subjectName})` : ''} с учётом 3D-замеров MediaPipe и микровыражений:
+${JSON.stringify(metrics, null, 2)}
+ВИДИМЫЕ ЗОНЫ: ${visibleZones.join(', ')}. СКРЫТЫЕ (НЕ упоминать): ${hiddenZones.join(', ') || 'нет'}.
+${astro ? `АСТРОЛОГИЯ: ${astro.sign.name} (${astro.decan}-я декада, ${astro.sign.element}), год ${astro.easternYear}: ${astro.easternElement} ${astro.easternAnimal.name} (${astro.polarity}), день ${astro.day} (${astro.dayMeta.planet}). Синергия: ${astro.synergy}` : ''}
+
+ПРАВИЛА:
+1. Пиши простым, живым, понятным русским языком. ЗАПРЕЩЕНО вставлять в текст сухие цифры коэффициентов и канцелярит («орбитальная ось», «фиксирует архетип»).
+2. Верни СТРОГО валидный JSON без markdown:
+{
+  "archetype": "Название архетипа (2-3 слова)",
+  "temperament": "Короткая формула темперамента",
+  "summary": "1-2 понятных предложения о человеке",
+  "storyThinking": "Абзац (3-4 предложения): как человек думает, принимает решения и действует",
+  "storySocial": "Абзац (3-4 предложения): как общается, держит границы и проявляет эмоции (с учётом мимики на фото)",
+  "storyAstro": "Абзац (3-4 предложения): как дата рождения, стихии и восточный год дополняют портрет",
+  "breakdown": [{ "title": "Зона", "tag": "Маркер", "obs": "Что видно", "meaning": "Смысл" }],
+  "strengths": ["3-4 сильные стороны"],
+  "blindSpots": ["2-3 зоны риска"],
+  "advice": "Практический совет, как лучше общаться с этим человеком",
+  "radarScores": { "intellect": 80, "willpower": 75, "empathy": 70, "charisma": 82, "intuition": 76 }
+}`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: cleanBase64 } }, { text: prompt }] }],
+          generationConfig: { temperature: 0.75, responseMimeType: 'application/json' }
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = JSON.parse(rawText.replace(/^```json\s*|```$/g, '').trim());
+      return { ...parsed, mode: 'ai', warnings: [], metrics, astro };
+    }
+
+    // =========================================================================
+    // 5. CANVAS RENDERING & PNG DOSSIER CARD EXPORT
+    // =========================================================================
+    const canvas = document.getElementById('faceCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function renderCanvas() {
+      if (!currentImageElement) return;
+      const maxW = 900;
+      const scale = Math.min(1, maxW / currentImageElement.naturalWidth);
+      canvas.width = Math.round(currentImageElement.naturalWidth * scale);
+      canvas.height = Math.round(currentImageElement.naturalHeight * scale);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(currentImageElement, 0, 0, canvas.width, canvas.height);
+
+      if (!lastLandmarks) return;
+      const lm = lastLandmarks;
+      const w = canvas.width, h = canvas.height;
+
+      if (showMesh) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+        for (let i = 0; i < lm.length; i++) {
+          ctx.beginPath();
+          ctx.arc(lm[i].x * w, lm[i].y * h, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (showAxes) {
+        const x1 = lm[234].x * w - 18, x2 = lm[454].x * w + 18;
+        const levels = [
+          { y: lm[10].y * h, label: 'ЛОБ' },
+          { y: lm[9].y * h, label: 'БРОВИ' },
+          { y: lm[2].y * h, label: 'НОС' },
+          { y: lm[152].y * h, label: 'ПОДБОРОДОК' }
+        ];
+        ctx.strokeStyle = 'rgba(200, 160, 53, 0.78)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        ctx.font = '600 11px JetBrains Mono, monospace';
+        ctx.fillStyle = '#f5d77f';
+        for (const lv of levels) {
+          ctx.beginPath(); ctx.moveTo(x1, lv.y); ctx.lineTo(x2, lv.y); ctx.stroke();
+          ctx.fillText(lv.label, x2 + 6, lv.y + 4);
+        }
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.beginPath(); ctx.moveTo(lm[10].x * w, lm[10].y * h - 16); ctx.lineTo(lm[152].x * w, lm[152].y * h + 16); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    function wrapCanvasText(c, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      let cy = y;
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (c.measureText(test).width > maxWidth && line) {
+          c.fillText(line, x, cy);
+          line = word;
+          cy += lineHeight;
+        } else {
+          line = test;
+        }
+      }
+      if (line) c.fillText(line, x, cy);
+      return cy + lineHeight;
+    }
+
+    function exportPngCard() {
+      if (!lastReport || !currentImageElement) return;
+      const out = document.createElement('canvas');
+      out.width = 1080;
+      out.height = 1350;
+      const c = out.getContext('2d');
+
+      // Background
+      c.fillStyle = '#080a0e';
+      c.fillRect(0, 0, out.width, out.height);
+      c.strokeStyle = '#2e3a52';
+      c.lineWidth = 2;
+      c.strokeRect(32, 32, out.width - 64, out.height - 64);
+
+      // Header
+      c.fillStyle = '#c8a035';
+      c.font = '600 18px JetBrains Mono, monospace';
+      c.fillText('MORPHOS v1.6 // 3D БИОМЕТРИЯ И АСТРО-СИНТЕЗ', 64, 86);
+
+      // Portrait thumbnail (rounded)
+      const px = 64, py = 120, pw = 290, ph = 350;
+      c.save();
+      c.beginPath();
+      c.roundRect(px, py, pw, ph, 16);
+      c.clip();
+      const ratio = Math.max(pw / canvas.width, ph / canvas.height);
+      const dw = canvas.width * ratio, dh = canvas.height * ratio;
+      c.drawImage(canvas, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+      c.restore();
+      c.strokeStyle = '#c8a035';
+      c.lineWidth = 2;
+      c.beginPath(); c.roundRect(px, py, pw, ph, 16); c.stroke();
+
+      // Archetype & Summary
+      c.fillStyle = '#f7f4eb';
+      c.font = '700 44px Georgia, serif';
+      let ty = wrapCanvasText(c, lastReport.archetype, 386, 172, 620, 50);
+      c.fillStyle = '#c8a035';
+      c.font = '600 22px Inter, sans-serif';
+      ty = wrapCanvasText(c, lastReport.temperament, 386, ty + 6, 620, 30);
+      c.fillStyle = '#cfd5e3';
+      c.font = '400 20px Inter, sans-serif';
+      wrapCanvasText(c, lastReport.summary, 386, ty + 18, 620, 30);
+
+      // Narrative Sections
+      let sy = 520;
+      const sections = [
+        ['01 // КАК ДУМАЕТ И ПРИНИМАЕТ РЕШЕНИЯ', lastReport.storyThinking],
+        ['02 // ОБЩЕНИЕ, ЭМОЦИИ И ГРАНИЦЫ', lastReport.storySocial],
+        ['03 // ВНУТРЕННИЙ ДВИГАТЕЛЬ ПО ДАТЕ РОЖДЕНИЯ', lastReport.storyAstro]
+      ];
+      for (const [title, body] of sections) {
+        c.fillStyle = '#c8a035';
+        c.font = '600 16px JetBrains Mono, monospace';
+        c.fillText(title, 64, sy);
+        sy += 30;
+        c.fillStyle = '#e2e6f0';
+        c.font = '400 20px Inter, sans-serif';
+        sy = wrapCanvasText(c, body, 64, sy, 952, 30) + 22;
+      }
+
+      // Footer
+      c.fillStyle = '#5c6478';
+      c.font = '500 16px JetBrains Mono, monospace';
+      c.fillText('Сгенерировано в MORPHOS 3D · 478 точек + 52 микровыражения', 64, 1286);
+
+      const a = document.createElement('a');
+      a.href = out.toDataURL('image/png');
+      a.download = `morphos-dossier-${Date.now()}.png`;
+      a.click();
+    }
+
+    // =========================================================================
+    // 6. SVG RADAR & REPORT RENDERER
+    // =========================================================================
+    function renderRadarSVG(scores) {
+      const labels = [
+        { k: 'intellect', name: 'Интеллект' },
+        { k: 'willpower', name: 'Воля' },
+        { k: 'charisma', name: 'Харизма' },
+        { k: 'empathy', name: 'Эмпатия' },
+        { k: 'intuition', name: 'Интуиция' }
+      ];
+      const cx = 105, cy = 110, r = 62;
+      const step = (Math.PI * 2) / labels.length;
+
+      const grid = [0.33, 0.66, 1].map(sc => {
+        const pts = labels.map((_, i) => {
+          const a = -Math.PI / 2 + i * step;
+          return `${(cx + Math.cos(a) * r * sc).toFixed(1)},${(cy + Math.sin(a) * r * sc).toFixed(1)}`;
+        }).join(' ');
+        return `<polygon points="${pts}" fill="none" stroke="#253047" stroke-width="1"/>`;
+      }).join('');
+
+      const dataPts = labels.map((l, i) => {
+        const v = (scores[l.k] || 60) / 100;
+        const a = -Math.PI / 2 + i * step;
+        return `${(cx + Math.cos(a) * r * v).toFixed(1)},${(cy + Math.sin(a) * r * v).toFixed(1)}`;
+      }).join(' ');
+
+      const texts = labels.map((l, i) => {
+        const a = -Math.PI / 2 + i * step;
+        return `<text x="${(cx + Math.cos(a) * (r + 20)).toFixed(1)}" y="${(cy + Math.sin(a) * (r + 15)).toFixed(1)}" fill="#9ba4ba" font-size="10" font-family="JetBrains Mono" text-anchor="middle">${l.name}</text>`;
+      }).join('');
+
+      return `<svg width="210" height="215" viewBox="0 0 210 215">${grid}<polygon points="${dataPts}" fill="rgba(200,160,53,0.26)" stroke="#c8a035" stroke-width="2"/>${texts}</svg>`;
+    }
+
+    function renderReport(report) {
+      lastReport = report;
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('resultContent').classList.remove('hidden');
+
+      document.getElementById('warningsStack').innerHTML = (report.warnings || []).map(w =>
+        `<div class="${w.type === 'warn' ? 'warn-banner' : 'info-banner'}">${w.text}</div>`
+      ).join('');
+
+      const badge = document.getElementById('resultModeBadge');
+      if (report.mode === 'ai') {
+        badge.textContent = 'AI GEMINI + 3D БИОМЕТРИЯ';
+        badge.classList.add('ai');
+      } else {
+        badge.textContent = '3D БИОМЕТРИЯ + АСТРО (ЛОКАЛЬНО)';
+        badge.classList.remove('ai');
+      }
+
+      document.getElementById('resArchetype').textContent = report.archetype;
+      document.getElementById('resTemperament').textContent = report.temperament;
+      document.getElementById('resSummary').textContent = report.summary;
+      document.getElementById('radarContainer').innerHTML = renderRadarSVG(report.radarScores);
+
+      const pills = [];
+      if (report.psychotype) pills.push(`<span class="profile-pill">Психотип: <strong>${report.psychotype.split(' (')[0]}</strong></span>`);
+      if (report.metrics?.cormanFrame) pills.push(`<span class="profile-pill">Корман: <strong>${report.metrics.cormanFrame.split(' (')[0]}</strong></span>`);
+      if (report.astro?.moonSign) pills.push(`<span class="profile-pill">Луна: <strong>${report.astro.moonSign.name}</strong></span>`);
+      if (report.astro?.lifePath) pills.push(`<span class="profile-pill">Путь: <strong>${report.astro.lifePath}</strong></span>`);
+      document.getElementById('resProfilePills').innerHTML = pills.join('');
+
+      document.getElementById('storyThinking').textContent = report.storyThinking;
+      document.getElementById('storySocial').textContent = report.storySocial;
+      document.getElementById('storyAstro').textContent = report.storyAstro;
+
+      const microBox = document.getElementById('storyMicroBox');
+      if (report.microNotes && report.microNotes.length) {
+        const tagsHtml = (report.microTags || []).map(t => `<span class="micro-tag">${t}</span>`).join('');
+        microBox.innerHTML = `<div class="micro-callout-head"><span class="micro-callout-title">FACS · Состояние на фото</span>${tagsHtml}</div><div>${report.microNotes.join(' ')}</div>`;
+        microBox.classList.remove('hidden');
+      } else {
+        microBox.classList.add('hidden');
+        microBox.innerHTML = '';
+      }
+
+      document.getElementById('resStrengths').innerHTML = (report.strengths || []).map(s => `<li>${s}</li>`).join('');
+      document.getElementById('resBlindSpots').innerHTML = (report.blindSpots || []).map(s => `<li>${s}</li>`).join('');
+      document.getElementById('resAdvice').textContent = report.advice || '';
+
+      const m = report.metrics;
+      document.getElementById('metricsStrip').innerHTML = `
+        <div class="metric-card">
+          <div class="metric-label">Симметрия</div>
+          <div class="metric-val">${m.symmetryPct}%</div>
+          <div class="metric-sub">наклон ${m.headRollDeg}°</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Трети Лоб/Нос/Низ</div>
+          <div class="metric-val" style="font-size:14px;">${Math.round(m.thirds.upperPct)}/${Math.round(m.thirds.midPct)}/${Math.round(m.thirds.lowerPct)}</div>
+          <div class="metric-sub">эталон 33/33/33</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Форма лица</div>
+          <div class="metric-val" style="font-size:14px;">${m.faceShape}</div>
+          <div class="metric-sub">челюсть ${m.jawToCheekRatio} · ${m.isTurned ? 'профиль' : 'анфас'}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Мимика (улыбка)</div>
+          <div class="metric-val">${Math.round(m.expr.smile * 100)}%</div>
+          <div class="metric-sub">брови ${Math.round(m.expr.browTension * 100)}%</div>
+        </div>
+      `;
+
+      document.getElementById('zonesGrid').innerHTML = (report.breakdown || []).map(item => `
+        <div class="zone-card">
+          <div class="zone-head">
+            <span class="zone-name">${item.title}</span>
+            <span class="zone-tag">${item.tag}</span>
+          </div>
+          <div class="zone-obs">${item.obs}</div>
+          <div class="zone-meaning">${item.meaning}</div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 7. CLEAN TTS (Sanitized text + sentence chunking)
+    // =========================================================================
+    const voiceSelect = document.getElementById('ttsVoiceSelect');
+    const rateSlider = document.getElementById('ttsRate');
+    const rateVal = document.getElementById('ttsRateVal');
+    let ttsQueue = [];
+    let ttsActive = false;
+
+    function loadVoices() {
+      const all = speechSynthesis.getVoices();
+      const ru = all.filter(v => v.lang.toLowerCase().startsWith('ru'));
+      const list = ru.length ? ru : all;
+      voiceSelect.innerHTML = list.map(v => `<option value="${v.name}">${v.name.slice(0, 26)} (${v.lang})</option>`).join('');
+    }
+    loadVoices();
+    speechSynthesis.onvoiceschanged = loadVoices;
+    rateSlider.addEventListener('input', () => { rateVal.textContent = `${Number(rateSlider.value).toFixed(2)}x`; });
+
+    function stopTTS() {
+      ttsActive = false;
+      ttsQueue = [];
+      speechSynthesis.cancel();
+      document.getElementById('ttsPlayBtn').textContent = '▶ Озвучить вердикт';
+    }
+
+    function speakNextChunk() {
+      if (!ttsActive || !ttsQueue.length) { stopTTS(); return; }
+      const utt = new SpeechSynthesisUtterance(ttsQueue.shift());
+      utt.lang = 'ru-RU';
+      utt.rate = Number(rateSlider.value);
+      const chosen = speechSynthesis.getVoices().find(v => v.name === voiceSelect.value);
+      if (chosen) utt.voice = chosen;
+      utt.onend = () => speakNextChunk();
+      utt.onerror = () => stopTTS();
+      speechSynthesis.speak(utt);
+    }
+
+    document.getElementById('ttsPlayBtn').addEventListener('click', () => {
+      if (!lastReport) return;
+      if (ttsActive) { stopTTS(); return; }
+      const raw = `${lastReport.archetype}. ${lastReport.storyThinking} ${lastReport.storySocial} ${lastReport.storyAstro}`;
+      const clean = raw.replace(/[«»"()\/]/g, ' ').replace(/—/g, ', ').replace(/\s+/g, ' ').trim();
+      ttsQueue = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g)?.map(s => s.trim()).filter(Boolean) || [clean];
+      ttsActive = true;
+      document.getElementById('ttsPlayBtn').textContent = '⏸ Остановить';
+      speakNextChunk();
+    });
+    document.getElementById('ttsStopBtn').addEventListener('click', stopTTS);
+
+    // =========================================================================
+    // 8. UI WIRING
+    // =========================================================================
+    const fileInput = document.getElementById('fileInput');
+    const stageWrap = document.getElementById('stageWrap');
+    const dropPlaceholder = document.getElementById('dropPlaceholder');
+    const cameraVideo = document.getElementById('cameraVideo');
+    const cameraBtn = document.getElementById('cameraBtn');
+
+    function stopCamera() {
+      if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+      cameraVideo.style.display = 'none';
+      cameraBtn.textContent = '📷 Камера';
+    }
+
+    function loadImageSrc(src) {
+      stopCamera();
+      const img = new Image();
+      img.onload = () => {
+        currentImageElement = img;
+        lastLandmarks = null;
+        dropPlaceholder.classList.add('hidden');
+        canvas.style.display = 'block';
+        stageWrap.classList.add('has-image');
+        renderCanvas();
+        if (faceLandmarker) analyzeBtn.disabled = false;
+        document.getElementById('faceCountBadge').textContent = 'Фото загружено';
+      };
+      img.src = src;
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = e => loadImageSrc(e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('uploadBtn').addEventListener('click', () => fileInput.click());
+    stageWrap.addEventListener('click', () => { if (!stageWrap.classList.contains('has-image') && !cameraStream) fileInput.click(); });
+    fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+    stageWrap.addEventListener('dragover', e => { e.preventDefault(); stageWrap.classList.add('dragover'); });
+    stageWrap.addEventListener('dragleave', () => stageWrap.classList.remove('dragover'));
+    stageWrap.addEventListener('drop', e => { e.preventDefault(); stageWrap.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+
+    cameraBtn.addEventListener('click', async () => {
+      if (cameraStream) {
+        const tmp = document.createElement('canvas');
+        tmp.width = cameraVideo.videoWidth; tmp.height = cameraVideo.videoHeight;
+        const tctx = tmp.getContext('2d');
+        tctx.translate(tmp.width, 0); tctx.scale(-1, 1); tctx.drawImage(cameraVideo, 0, 0);
+        loadImageSrc(tmp.toDataURL('image/jpeg', 0.92));
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        cameraVideo.srcObject = cameraStream;
+        cameraVideo.style.display = 'block';
+        canvas.style.display = 'none';
+        dropPlaceholder.classList.add('hidden');
+        cameraBtn.textContent = '📸 Сделать снимок';
+      } catch { alert('Нет доступа к камере. Загрузите фото с устройства.'); }
+    });
+
+    document.getElementById('toggleMeshBtn').addEventListener('click', e => { showMesh = !showMesh; e.target.classList.toggle('active', showMesh); renderCanvas(); });
+    document.getElementById('toggleAxesBtn').addEventListener('click', e => { showAxes = !showAxes; e.target.classList.toggle('active', showAxes); renderCanvas(); });
+    document.querySelectorAll('#visibilityChips .chip-toggle').forEach(label => {
+      const cb = label.querySelector('input');
+      cb.addEventListener('change', () => label.classList.toggle('checked', cb.checked));
+    });
+
+    analyzeBtn.addEventListener('click', async () => {
+      if (!currentImageElement || !faceLandmarker) return;
+      stopTTS();
+      const beam = document.getElementById('scannerBeam');
+      beam.style.display = 'block';
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = 'Сканирование 478 точек...';
+      statusText.textContent = 'Идёт 3D-сканирование (при первом запуске 2–4 сек)...';
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+      const t0 = performance.now();
+
+      try {
+        const res = faceLandmarker.detect(currentImageElement);
+        if (!res.faceLandmarks || !res.faceLandmarks.length) {
+          alert('Лицо на фото не обнаружено. Попробуйте более чёткий портрет анфас.');
+          document.getElementById('faceCountBadge').textContent = 'Лицо не найдено';
+          return;
+        }
+
+        lastLandmarks = res.faceLandmarks[0];
+        renderCanvas();
+        document.getElementById('faceCountBadge').textContent = '478 точек ✓';
+
+        const expr = parseBlendshapes(res.faceBlendshapes);
+        const metrics = computeBiometrics(lastLandmarks, currentImageElement.naturalWidth, currentImageElement.naturalHeight, expr);
+        const visibleZones = Array.from(document.querySelectorAll('#visibilityChips input:checked')).map(i => i.value);
+        const astro = calculateAstro(document.getElementById('birthDate').value);
+        const subjectName = document.getElementById('subjectName').value.trim();
+
+        const savedKey = localStorage.getItem('morphos_gemini_key') || '';
+        const savedModel = localStorage.getItem('morphos_gemini_model') || 'gemini-2.5-flash';
+
+        let report;
+        if (savedKey) {
+          analyzeBtn.textContent = 'AI-синтез Gemini...';
+          try {
+            const tmp = document.createElement('canvas');
+            const s = Math.min(1, 768 / currentImageElement.naturalWidth);
+            tmp.width = Math.round(currentImageElement.naturalWidth * s);
+            tmp.height = Math.round(currentImageElement.naturalHeight * s);
+            tmp.getContext('2d').drawImage(currentImageElement, 0, 0, tmp.width, tmp.height);
+            report = await runGeminiSynthesis(tmp.toDataURL('image/jpeg', 0.85), metrics, astro, visibleZones, subjectName, savedKey, savedModel);
+          } catch (aiErr) {
+            statusText.textContent = `Gemini ошибка (${aiErr.message}) → локальный 3D`;
+            statusText.style.color = '#fbbf24';
+            report = buildLocalReport(metrics, astro, visibleZones, subjectName);
+          }
+        } else {
+          report = buildLocalReport(metrics, astro, visibleZones, subjectName);
+        }
+
+        renderReport(report);
+        statusText.textContent = '3D-движок MediaPipe готов';
+        statusText.style.color = '#6ee7b7';
+        latencyText.textContent = `${Math.round(performance.now() - t0)} мс`;
+      } finally {
+        beam.style.display = 'none';
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = 'Запустить 3D-анализ и синтез';
+      }
+    });
+
+    document.getElementById('downloadPngBtn').addEventListener('click', exportPngCard);
+    document.getElementById('copyReportBtn').addEventListener('click', () => {
+      if (!lastReport) return;
+      const text = `MORPHOS // ${lastReport.archetype}\n${lastReport.temperament}\n\nКак думает и решает:\n${lastReport.storyThinking}\n\nОбщение и границы:\n${lastReport.storySocial}\n\nДата рождения:\n${lastReport.storyAstro}\n\nСовет: ${lastReport.advice}`;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copyReportBtn');
+        btn.textContent = '✓ Скопировано';
+        setTimeout(() => btn.textContent = '📋 Копировать текст', 1800);
+      });
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        document.getElementById('tab-scanner').classList.toggle('hidden', tab !== 'scanner');
+        document.getElementById('tab-astro').classList.toggle('hidden', tab !== 'astro');
+      });
+    });
+
+    // Standalone Astrology Tab
+    function renderAstroStandalone(dateStr) {
+      const a = calculateAstro(dateStr);
+      if (!a) return;
+      document.getElementById('astroStandaloneOutput').innerHTML = `
+        <div class="astro-card">
+          <div class="astro-symbol">${a.sign.symbol}</div>
+          <div class="kicker">Западный знак · ${a.decan}-я декада</div>
+          <h3 style="font-family:var(--font-serif);font-size:24px;margin:4px 0;">${a.sign.name}</h3>
+          <p style="font-size:12.5px;color:var(--text-muted);">
+            Стихия: <strong style="color:var(--gold);">${a.sign.element}</strong> · Планета: <strong style="color:var(--cyan);">${a.sign.planet}</strong><br>
+            Соуправитель декады: <strong>${a.decanSubRuler}</strong><br><br>
+            Ключевые черты: ${a.sign.traits.join(', ')}.
+          </p>
+        </div>
+        <div class="astro-card">
+          <div class="astro-symbol">${a.easternAnimal.symbol}</div>
+          <div class="kicker">Восточный цикл ${a.shiftedBeforeCNY ? '(до Лунного НГ)' : ''}</div>
+          <h3 style="font-family:var(--font-serif);font-size:24px;margin:4px 0;">${a.easternElement} ${a.easternAnimal.name}</h3>
+          <p style="font-size:12.5px;color:var(--text-muted);">
+            Восточный год: <strong>${a.easternYear}</strong> · Полярность: <strong style="color:var(--cyan);">${a.polarity}</strong><br><br>
+            Тотемный вектор: ${a.easternAnimal.trait}.
+          </p>
+        </div>
+        <div class="astro-card">
+          <div class="astro-symbol">☉</div>
+          <div class="kicker">Число дня (${a.day} → ${a.dayRoot})</div>
+          <h3 style="font-family:var(--font-serif);font-size:24px;margin:4px 0;">${a.dayMeta.archetype}</h3>
+          <p style="font-size:12.5px;color:var(--text-muted);">
+            Планета числа: <strong style="color:var(--gold);">${a.dayMeta.planet}</strong><br><br>
+            Проявление: ${a.dayMeta.desc}.
+          </p>
+        </div>
+      `;
+      document.getElementById('astroSynergyBox').innerHTML = `
+        <strong style="color:var(--cyan);display:block;font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;margin-bottom:4px;">
+          Синергия стихий (${a.sign.element} + ${a.easternElement})
+        </strong>
+        ${a.synergy}
+      `;
+    }
+
+    document.getElementById('planetaryGrid').innerHTML = PLANETARY_MORPHOLOGY.map(p => `
+      <div class="zone-card">
+        <div class="zone-head">
+          <span class="zone-name">${p.symbol} ${p.planet}</span>
+          <span class="zone-tag">${p.zone}</span>
+        </div>
+        <div class="zone-obs">Маркеры: ${p.markers}</div>
+        <div class="zone-meaning">${p.synthesis}</div>
+      </div>
+    `).join('');
+
+    const astroDateInput = document.getElementById('astroStandaloneDate');
+    astroDateInput.addEventListener('change', () => renderAstroStandalone(astroDateInput.value));
+    renderAstroStandalone(astroDateInput.value);
+
+    // Settings Modal (BYOK)
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const aiModeLabel = document.getElementById('aiModeLabel');
+    const geminiKeyInput = document.getElementById('geminiKeyInput');
+    const geminiModelSelect = document.getElementById('geminiModelSelect');
+
+    function syncAiBadge() {
+      const hasKey = Boolean(localStorage.getItem('morphos_gemini_key'));
+      openSettingsBtn.classList.toggle('ai-active', hasKey);
+      aiModeLabel.textContent = hasKey ? 'Gemini AI + 3D' : 'Локальный 3D';
+    }
+    openSettingsBtn.addEventListener('click', () => {
+      geminiKeyInput.value = localStorage.getItem('morphos_gemini_key') || '';
+      geminiModelSelect.value = localStorage.getItem('morphos_gemini_model') || 'gemini-2.5-flash';
+      settingsModal.classList.add('open');
+    });
+    document.getElementById('closeModalBtn').addEventListener('click', () => settingsModal.classList.remove('open'));
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      const k = geminiKeyInput.value.trim();
+      if (k) localStorage.setItem('morphos_gemini_key', k);
+      else localStorage.removeItem('morphos_gemini_key');
+      localStorage.setItem('morphos_gemini_model', geminiModelSelect.value);
+      syncAiBadge();
+      settingsModal.classList.remove('open');
+    });
+    document.getElementById('clearKeyBtn').addEventListener('click', () => {
+      localStorage.removeItem('morphos_gemini_key');
+      geminiKeyInput.value = '';
+      syncAiBadge();
+      settingsModal.classList.remove('open');
+    });
+
+    syncAiBadge();
+
+
+    initMediaPipe();
+  </script>
+</body>
+</html>
